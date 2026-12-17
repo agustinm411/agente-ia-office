@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OfiAgente – Asistente IA</title>
+  <link rel="stylesheet" href="/static/office/panel.css">
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="/static/office/acciones.js"></script>
+  <script src="/static/office/panel.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Asistente IA</h1>
+    <p id="status" role="status" aria-live="polite">Cargando…</p>
+
+    <section id="link-box" hidden aria-labelledby="h-link">
+      <h2 id="h-link">Vincular este equipo</h2>
+      <p>Para usar el asistente, vincula este equipo con tu cuenta. Se abrirá el navegador; inicia sesión y escribe el código que aparece aquí.</p>
+      <button type="button" id="btn-link">Vincular este equipo</button>
+      <p id="link-code" hidden></p>
+    </section>
+
+    <section id="chat-box" hidden aria-labelledby="h-chat">
+      <h2 id="h-chat" class="visually-hidden">Conversación</h2>
+      <label for="message">Mensaje para el asistente</label>
+      <textarea id="message" rows="4" aria-describedby="message-help"></textarea>
+      <p id="message-help" class="help">Enter envía. Mayús+Enter agrega una línea.</p>
+      <div class="buttons">
+        <button type="button" id="btn-send">Enviar</button>
+        <button type="button" id="btn-cancel">Cancelar petición</button>
+        <button type="button" id="btn-new">Nueva conversación</button>
+      </div>
+
+      <div id="confirm-box" role="group" aria-labelledby="confirm-text" hidden>
+        <p id="confirm-text"></p>
+        <button type="button" id="btn-yes">Sí, autorizar</button>
+        <button type="button" id="btn-no">No</button>
+      </div>
+
+      <h2 id="h-response">Respuesta</h2>
+      <div id="response" tabindex="-1" aria-labelledby="h-response" aria-live="polite"></div>
+
+      <h2 id="h-history">Historial</h2>
+      <ol id="history" aria-labelledby="h-history"></ol>
+
+      <h2 id="h-options">Opciones</h2>
+      <div class="buttons">
+        <label><input type="checkbox" id="chk-reader"> Modo lector de pantalla (llevar el foco a cada respuesta)</label>
+        <button type="button" id="btn-help">Atajos de teclado</button>
+        <button type="button" id="btn-unlink">Desvincular este equipo</button>
+      </div>
+      <div id="help" hidden tabindex="-1" aria-labelledby="h-help">
+        <h3 id="h-help">Atajos dentro de este panel</h3>
+        <ul>
+          <li>Ctrl+Alt+Mayús+A (Cmd+Opción+Mayús+A en Mac): ir al cuadro de mensaje.</li>
+          <li>Ctrl+Alt+Mayús+S: preguntar sobre la selección del documento.</li>
+          <li>Ctrl+Alt+Mayús+L: leer la última respuesta.</li>
+          <li>Ctrl+Alt+Mayús+X: cancelar la petición en curso.</li>
+          <li>Ctrl+Alt+Mayús+E: decir el estado y las peticiones restantes.</li>
+          <li>Ctrl+Alt+Mayús+N: nueva conversación.</li>
+          <li>Ctrl+Alt+Mayús+M: activar o desactivar el modo lector de pantalla.</li>
+          <li>Ctrl+Alt+Mayús+H: esta ayuda.</li>
+        </ul>
+        <p>Para abrir el panel: pestaña Inicio, botón «Asistente IA» (con teclado: Alt, luego la letra de Inicio y la que se muestra en el botón). F6 mueve el foco entre el documento y este panel. Cada acción del asistente se deshace con Ctrl+Z.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

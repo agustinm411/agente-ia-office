@@ -30,6 +30,7 @@ DIST = os.path.join(ROOT, "dist")
 sys.path.insert(0, os.path.join(ROOT, "core"))
 from ofiagente_core import VERSION  # noqa: E402
 from ofiagente_core.config import DEFAULT_SERVER_URL  # noqa: E402
+from ofiagente_core.office_addin import ADDIN_ID  # noqa: E402
 
 IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "tests")
 
@@ -167,6 +168,10 @@ def build_msi(pay: str) -> str:
             <Shortcut Id="ScStatus" Name="Estado de OfiAgente" Target="[SystemFolder]wscript.exe"
                       Arguments="&quot;{launch}&quot; estado" WorkingDirectory="INSTALLDIR"/>
             <RemoveFolder Id="RmMenu" On="uninstall"/>
+            <!-- Complemento de Word, Excel y PowerPoint: el agente escribe el manifiesto ahí al iniciar.
+                 Al desinstalar, Windows Installer quita este valor. -->
+            <RegistryValue Root="HKCU" Key="Software\\Microsoft\\Office\\16.0\\Wef\\Developer" Name="{addin_id}"
+                           Type="string" Value="[AppDataFolder]OfiAgente\\office\\ofiagente-office.xml"/>
             <RegistryValue Root="HKCU" Key="Software\\Microsoft\\Windows\\CurrentVersion\\Run" Name="OfiAgente"
                            Type="string" Value="wscript.exe &quot;{launch}&quot;" KeyPath="yes"/>
           </Component>
@@ -184,7 +189,7 @@ def build_msi(pay: str) -> str:
     </InstallExecuteSequence>
   </Product>
 </Wix>
-""".format(version=VERSION, upgrade=UPGRADE_CODE, tree=tree, launch=launch,
+""".format(version=VERSION, upgrade=UPGRADE_CODE, tree=tree, launch=launch, addin_id=ADDIN_ID,
            sc_guid=uuid.uuid5(uuid.NAMESPACE_URL, "ofiagente:shortcuts"),
            refs="".join('<ComponentRef Id="%s"/>' % c for c in comps))
     path = os.path.join(ROOT, "build", "OfiAgente.wxs")

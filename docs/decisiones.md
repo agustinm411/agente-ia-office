@@ -67,6 +67,17 @@ El administrador inicial se crea sin plan. Para usar el chat, debe crear un plan
 - **Atajos:** Ctrl/Cmd+Alt/Opción+Mayús + A, S, L, X, E, N, M, H. Son combinaciones que LibreOffice 24.2 no usa. Las letras C, G, K, P y V ya estaban ocupadas. Revisión de choques: ninguno con LibreOffice 24.2 (Writer, Calc, Impress, Draw ni Base), NVDA (guía de usuario oficial), Orca (código fuente: solo usa Ctrl+Alt+Mayús+Q) ni VoiceOver (sus órdenes llevan siempre Control+Opción; aquí en macOS es Cmd+Opción+Mayús). JAWS solo usa Ctrl+Alt+Mayús con flechas, según listas publicadas. Riesgo conocido: en Windows, Ctrl+Alt equivale a AltGr y en algunas distribuciones de teclado (por ejemplo, EE. UU. internacional) AltGr+Mayús+letra escribe un carácter.
 - **Cambiar atajos:** cada persona los cambia en el menú Asistente IA, «Cambiar atajos de teclado…» (se guardan en su perfil de LibreOffice). El diálogo rechaza combinaciones que ya use LibreOffice o el propio asistente y tiene «Restablecer los de fábrica». Los comandos del asistente no aparecen en Herramientas > Personalizar > Teclado, por eso existe este diálogo.
 
+## Microsoft Office (Microsoft 365 y Office 2024)
+
+- **Tipo de complemento:** complemento web de Office (Office.js) con manifiesto XML de panel. Funciona en Word, Excel y PowerPoint de escritorio en Windows y Mac, tanto Microsoft 365 como Office 2024. Se descartaron COM/VSTO porque solo sirven en Windows.
+- **Autenticación sin cambios:** el panel usa la misma vinculación por código y el mismo token de equipo que la extensión de LibreOffice (tipo `extension`). En la web el equipo aparece como «Complemento de Office». El token se guarda en el almacenamiento local del panel.
+- **Herramientas:** las mismas acciones del catálogo (`writer_*` en Word, `calc_*` en Excel, `impress_*` en PowerPoint), implementadas con Office.js en `server/app/static/office/acciones.js`. El permiso es el de la app equivalente del plan: Writer habilita Word, Calc habilita Excel e Impress habilita PowerPoint. Se envían al modelo sin el parámetro `doc` (siempre el documento activo).
+- **Qué no está en Office:** abrir, crear o guardar archivos, PDF, plantillas, tablas dinámicas, Base, adjuntos de correo y notas del orador. Si el modelo las pidiera, el servidor las rechaza.
+- **Estilos de Word:** los nombres en inglés ('Heading 1', 'Title', 'Normal'…) se aplican como estilos integrados, así funcionan en Word en cualquier idioma.
+- **Instalación sin administrador:** el agente escribe el manifiesto en la carpeta de configuración y lo registra al iniciar (Windows: `HKCU\Software\Microsoft\Office\16.0\Wef\Developer`; macOS: carpeta `wef` de cada app), con la dirección de servidor configurada. Es el mismo mecanismo que usa la herramienta oficial de Microsoft. El MSI quita el registro al desinstalar.
+- **Atajos:** Office no deja a un complemento de panel crear atajos globales en las tres apps sin un tiempo de ejecución compartido, que Office 2024 no garantiza. Por eso el panel se abre desde la pestaña Inicio (con KeyTips de Alt) y los atajos Ctrl+Alt+Mayús + letra funcionan dentro del panel. F6 lleva del documento al panel.
+- **Seguridad del panel:** carga Office.js desde la CDN de Microsoft, con una CSP propia para `/office/` que solo permite ese origen. Puede mostrarse dentro de Office en la web (frame-ancestors de Microsoft); el resto del sitio sigue sin poder mostrarse en marcos.
+
 ## Instalación y actualización
 
 | Sistema | Instalador | Arranque del agente | Actualización del agente |
@@ -84,5 +95,6 @@ En los tres sistemas:
 - **macOS:** el instalador `.pkg` y el lanzador no se pudieron probar porque no hay un Mac disponible.
 - **Windows:** el MSI se construyó con wixl, pero no se instaló en un Windows real.
 - **Lectores de pantalla:** falta probar con NVDA, JAWS, Orca y VoiceOver. La interfaz usa controles nativos de LibreOffice con etiquetas, así que debería leerse bien, pero hay que verificarlo.
+- **Microsoft Office:** el complemento no se probó en Word, Excel ni PowerPoint reales; aquí no hay Windows ni Mac. Se probó con dobles de Office.js (Node.js) y el panel en Chromium, con vinculación, una petición completa y los atajos. El manifiesto no pasó por el validador de Microsoft (`npx office-addin-manifest validate`), que necesita conexión a sus servicios. Tampoco se probó con NVDA, JAWS ni VoiceOver.
 - **Docker:** la imagen no se construyó porque no había Docker disponible. El servidor sí se probó con el mismo comando de arranque y con PostgreSQL 16.
 - **Firma de código:** los instaladores no están firmados. Windows SmartScreen y Gatekeeper de macOS mostrarán avisos.

@@ -7,6 +7,7 @@ Uso::
     ofiagente-agente desvincular   # borra el token local
     ofiagente-agente estado        # muestra la configuración y la conexión
     ofiagente-agente actualizar    # busca actualizaciones ahora
+    ofiagente-agente office        # registra el complemento de Word, Excel y PowerPoint
 
 Si no hay token, el agente inicia la vinculación por su cuenta y abre el
 navegador en la página «Vincular equipo» con el código ya escrito.
@@ -27,7 +28,7 @@ import time
 import webbrowser
 
 from . import updater  # noqa: F401  (ajusta sys.path antes de importar el núcleo)
-from ofiagente_core import VERSION, config
+from ofiagente_core import VERSION, config, office_addin
 from ofiagente_core.client import ApiClient, ApiError
 
 log = logging.getLogger("ofiagente.agent")
@@ -250,12 +251,16 @@ def acquire_lock():
     return fh
 
 
+def office_folder() -> str:
+    return os.path.join(config.config_dir(), "office")
+
+
 # --------------------------------------------------------------------- CLI
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="ofiagente-agente", description="Agente local de OfiAgente.")
     ap.add_argument("orden", nargs="?", default="ejecutar",
-                    choices=["ejecutar", "vincular", "desvincular", "estado", "actualizar", "carpetas"])
-    ap.add_argument("accion", nargs="?", choices=["agregar", "quitar"], help="con «carpetas»: agregar o quitar")
+                    choices=["ejecutar", "vincular", "desvincular", "estado", "actualizar", "carpetas", "office"])
+    ap.add_argument("accion", nargs="?", choices=["agregar", "quitar"], help="con «carpetas»: agregar o quitar; con «office»: quitar")
     ap.add_argument("ruta", nargs="?", help="con «carpetas agregar/quitar»: la carpeta")
     ap.add_argument("--sin-navegador", action="store_true", help="no abrir el navegador al vincular")
     ap.add_argument("--detallado", action="store_true", help="registro detallado")
@@ -290,6 +295,20 @@ def main(argv=None) -> int:
                 print("  " + r)
         else:
             print("No hay carpetas autorizadas: el asistente no puede abrir ni guardar archivos.")
+        return 0
+    if args.orden == "office":
+        folder = office_folder()
+        if args.accion == "quitar":
+            office_addin.uninstall(folder)
+            print("Complemento de Microsoft Office quitado de este usuario.")
+            return 0
+        res = office_addin.install(cfg["server_url"], folder)
+        print("Manifiesto del complemento de Office: %s" % res["manifest"])
+        for where in res["registered"]:
+            print("Registrado en: %s" % where)
+        if not res["registered"]:
+            print("No se encontró Microsoft Office para registrar el complemento en este sistema.")
+        print("Reinicia Word, Excel o PowerPoint para ver el botón «Asistente IA» en la pestaña Inicio.")
         return 0
     if args.orden == "desvincular":
         config.save({"agent_token": None})
@@ -326,6 +345,11 @@ def main(argv=None) -> int:
         updater.ensure_bundled_extension(bundle)
     except Exception:
         log.exception("No se pudo instalar la extensión incluida")
+    if sys.platform.startswith("win") or sys.platform == "darwin":
+        try:  # complemento de Word, Excel y PowerPoint, con el servidor configurado ahora
+            office_addin.install(config.load()["server_url"], office_folder())
+        except Exception:
+            log.exception("No se pudo registrar el complemento de Microsoft Office")
 
     while True:
         cfg = config.load()

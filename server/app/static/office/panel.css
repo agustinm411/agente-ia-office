@@ -1,0 +1,26 @@
+body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 14px; margin: 0; color: #1b1b1b; background: #fff; }
+main { padding: 12px; }
+h1 { font-size: 1.3em; margin: 0 0 8px; }
+h2 { font-size: 1.1em; margin: 16px 0 6px; }
+h3 { font-size: 1em; }
+label { display: block; margin: 6px 0 4px; font-weight: 600; }
+label input { margin-right: 6px; }
+textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 6px; border: 1px solid #555; }
+button { font: inherit; padding: 6px 10px; margin: 4px 4px 4px 0; border: 1px solid #174ea6; background: #174ea6; color: #fff; border-radius: 3px; cursor: pointer; }
+button:disabled { background: #888; border-color: #888; cursor: default; }
+button:focus, textarea:focus, input:focus, #response:focus, #help:focus { outline: 3px solid #f4b400; outline-offset: 2px; }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; }
+.help { font-size: 0.9em; color: #444; margin: 2px 0 6px; }
+#status { padding: 6px; background: #eef3fb; border-left: 4px solid #174ea6; }
+#response { white-space: pre-wrap; border: 1px solid #ccc; padding: 8px; min-height: 2em; }
+#confirm-box { border: 2px solid #b3261e; padding: 8px; margin: 8px 0; }
+#history { padding-left: 1.4em; }
+#history li { margin-bottom: 6px; white-space: pre-wrap; }
+#link-code { font-size: 1.2em; font-weight: 700; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-color-scheme: dark) {
+  body { background: #1e1e1e; color: #eee; }
+  #status { background: #263238; }
+  .help { color: #ccc; }
+  textarea { background: #111; color: #eee; border-color: #aaa; }
+}

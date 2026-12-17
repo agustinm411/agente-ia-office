@@ -25,14 +25,14 @@ from .config import settings
 from .models import AgentTask, Attachment, Conversation, Device, MailAccount, RequestLog, Turn, User, aware, now
 from .services import add_usage, audit, check_can_request, get_config, month_key, quota_status, user_apps
 
-from ofiagente_core.catalog import ACTIONS_BY_NAME, tools_for, validate_input
+from ofiagente_core.catalog import ACTIONS_BY_NAME, allowed_on, tools_for, validate_input
 
 log = logging.getLogger("ofiagente.orchestrator")
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 DEVICE_ONLINE_SECONDS = 90
 
-SYSTEM_PROMPT = """Eres el asistente de oficina integrado en LibreOffice (Writer, Calc, Impress y Base) de un servicio privado. Ayudas a personas a trabajar con sus documentos usando lenguaje natural, en español de Chile salvo que te escriban en otro idioma.
+SYSTEM_PROMPT = """Eres el asistente de oficina integrado en LibreOffice (Writer, Calc, Impress y Base) y en Microsoft Office (Word, Excel y PowerPoint) de un servicio privado. Ayudas a personas a trabajar con sus documentos usando lenguaje natural, en español de Chile salvo que te escriban en otro idioma.
 
 Cómo trabajas:
 - Actúas solo mediante las herramientas disponibles. Cada herramienta es una acción permitida que se ejecuta en el equipo del usuario. No inventes resultados: si necesitas datos del documento, léelos primero.
@@ -152,7 +152,8 @@ def describe_action(name: str, inp: dict) -> str:
 
 def _context_block(context: dict | None, source: str) -> str:
     context = context or {}
-    lines = ["<contexto>", "origen: %s" % ("chat web" if source == "web" else "LibreOffice")]
+    origin = {"web": "chat web", "office": "Microsoft Office"}.get(source, "LibreOffice")
+    lines = ["<contexto>", "origen: %s" % origin]
     lines.append("fecha: %s" % datetime.now(timezone.utc).strftime("%Y-%m-%d"))
     for key, label in (("app", "aplicación"), ("doc", "documento activo"), ("title", "título"),
                        ("selection", "selección"), ("extra", "más contexto")):
@@ -166,6 +167,13 @@ def _context_block(context: dict | None, source: str) -> str:
         lines.append(
             "Las acciones se ejecutan en el equipo del usuario mediante su agente local; "
             "no hay documento abierto: usa files_list, document_open o document_create."
+        )
+    if source == "office":
+        lines.append(
+            "Trabajas en el documento activo de Microsoft Office mediante su complemento: "
+            "las herramientas writer_* actúan en Word, calc_* en Excel e impress_* en "
+            "PowerPoint. Solo está disponible la que corresponde a la aplicación abierta; "
+            "no hay acceso a otros archivos del equipo."
         )
     lines.append("</contexto>")
     return "\n".join(lines)
@@ -219,6 +227,10 @@ def start_turn(db: Session, user: User, text: str, *, conversation_id: str | Non
         ))
         if busy is not None:
             cancel_turn(db, busy, "Se envió un mensaje nuevo antes de terminar.")
+    if source == "extension" and (context or {}).get("host") == "office":
+        source = "office"  # complemento de Microsoft Office: misma autenticación que la extensión
+    if conv is not None and source in ("office", "extension"):
+        conv.source = source  # las herramientas dependen de dónde se escribe ahora
     if conv is None:
         conv = Conversation(user_id=user.id, source=source, title=text[:80], messages=[])
         db.add(conv)
@@ -272,10 +284,11 @@ def advance(db: Session, turn: Turn) -> Turn:
     request = db.get(RequestLog, turn.request_id)
     cfg = get_config(db)
     apps = user_apps(user)
+    host = "office" if conv.source == "office" else "libreoffice"
     try:
         while True:
             if turn.pending:
-                state = _process_pending(db, turn, user, apps, cfg)
+                state = _process_pending(db, turn, user, apps, cfg, host)
                 if state == "waiting":
                     db.flush()
                     return turn
@@ -288,7 +301,7 @@ def advance(db: Session, turn: Turn) -> Turn:
                         "Prueba dividirla en partes más pequeñas.", status="done")
                 return turn
             turn.status = "running"
-            response = _call_model(conv.messages, apps, cfg)
+            response = _call_model(conv.messages, apps, cfg, host)
             turn.iterations += 1
             add_usage(db, request, response.usage, cfg)
             content = [b.to_dict(mode="json") for b in response.content]
@@ -324,8 +337,8 @@ def advance(db: Session, turn: Turn) -> Turn:
         return turn
 
 
-def _call_model(messages, apps, cfg):
-    tools = tools_for(apps)
+def _call_model(messages, apps, cfg, host="libreoffice"):
+    tools = tools_for(apps, host)
     if tools:
         tools[-1]["cache_control"] = {"type": "ephemeral"}
     return get_client().beta.messages.create(
@@ -392,7 +405,8 @@ def _set_result(turn: Turn, tool_use_id: str, result: dict) -> bool:
     return found
 
 
-def _process_pending(db: Session, turn: Turn, user: User, apps: list, cfg: dict) -> str:
+def _process_pending(db: Session, turn: Turn, user: User, apps: list, cfg: dict,
+                     host: str = "libreoffice") -> str:
     pending = [dict(p) for p in turn.pending]
     turn.pending = pending
     for i, item in enumerate(pending):
@@ -402,7 +416,7 @@ def _process_pending(db: Session, turn: Turn, user: User, apps: list, cfg: dict)
             return "waiting"
         action = ACTIONS_BY_NAME.get(item["name"])
         error = None
-        if action is None:
+        if action is None or not allowed_on(item["name"], host):
             error = "Acción no permitida: %s" % item["name"]
         elif action["app"] != "files" and action["app"] not in apps:
             error = "La app %s no está habilitada para este usuario." % action["app"]
@@ -430,6 +444,7 @@ def _process_pending(db: Session, turn: Turn, user: User, apps: list, cfg: dict)
         for nxt in pending[i + 1:]:
             a = ACTIONS_BY_NAME.get(nxt["name"])
             if (nxt["state"] != "new" or a is None or a["where"] != "client"
+                    or not allowed_on(nxt["name"], host)
                     or (a["app"] != "files" and a["app"] not in apps)
                     or (a["sensitive"] in (cfg.get("confirm_kinds") or []) and nxt["confirmed"] is None)
                     or validate_input(nxt["name"], nxt["input"])):

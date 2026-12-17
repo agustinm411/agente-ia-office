@@ -656,10 +656,66 @@ ACTIONS_BY_NAME = {a["name"]: a for a in ACTIONS}
 SENSITIVE_KINDS = ("send", "delete", "overwrite")
 
 
-def tools_for(apps: list[str] | tuple[str, ...]) -> list[dict]:
+HOSTS = ("libreoffice", "office")
+
+# Acciones que el complemento de Microsoft Office (Word, Excel y PowerPoint)
+# sabe ejecutar sobre el documento activo. El permiso sigue siendo el de la app
+# equivalente del plan: writer = Word, calc = Excel, impress = PowerPoint.
+OFFICE_ACTIONS = (
+    "writer_read", "writer_insert_text", "writer_replace_paragraphs", "writer_find_replace",
+    "writer_apply_style", "writer_format_text", "writer_list_styles", "writer_insert_table",
+    "calc_info", "calc_read_range", "calc_write_range", "calc_add_sheet", "calc_format_range",
+    "calc_sort", "calc_clean_range", "calc_create_chart",
+    "impress_read", "impress_add_slides", "impress_update_slide", "impress_delete_slides",
+    "email_send",
+)
+
+# Lo que cambia en la descripción cuando la acción corre en Microsoft Office.
+OFFICE_DESCRIPTIONS = {
+    "writer_insert_text": (
+        "Inserta texto en el documento de Word. Cada línea separada por salto de línea es "
+        "un párrafo. position: cursor (donde está el cursor), start, end o "
+        "replace_selection. paragraph_style opcional: nombre de estilo de Word en inglés "
+        "(por ejemplo 'Heading 1', 'Normal', 'List Bullet', 'Title')."
+    ),
+    "writer_apply_style": (
+        "Aplica un estilo de párrafo de Word (nombre en inglés, por ejemplo 'Heading 1', "
+        "'Normal', 'Title') a párrafos por índice o a la selección."
+    ),
+    "writer_list_styles": "Lista los estilos de párrafo disponibles en el documento de Word.",
+    "calc_format_range": (
+        "Formatea un rango de Excel: formato numérico (códigos de Excel, por ejemplo "
+        "'#,##0', '0.00%', 'dd/mm/yyyy'), negrita, color de fondo #RRGGBB, ancho de "
+        "columnas automático."
+    ),
+    "impress_read": "Lee las diapositivas de PowerPoint: número y textos de cada una.",
+    "impress_add_slides": (
+        "Agrega diapositivas a PowerPoint con título y viñetas. position: índice desde 0 "
+        "donde insertar; omitido = al final. layout: title (portada), title_content "
+        "(título y viñetas), title_only. Las notas del orador no se pueden escribir desde "
+        "el complemento."
+    ),
+    "impress_update_slide": (
+        "Cambia el título o las viñetas de una diapositiva de PowerPoint (índice desde 0). "
+        "Las notas del orador no se pueden cambiar desde el complemento."
+    ),
+    "email_send": "Envía un correo (sin adjuntos) desde la cuenta conectada del usuario.",
+}
+
+
+def _strip_doc(schema: dict) -> dict:
+    schema = copy.deepcopy(schema)
+    for key in ("doc", "attachment_ids"):  # sin documentos por id ni adjuntos en Office
+        schema.get("properties", {}).pop(key, None)
+    return schema
+
+
+def tools_for(apps: list[str] | tuple[str, ...], host: str = "libreoffice") -> list[dict]:
     """Herramientas (formato API de Anthropic) para las apps indicadas.
 
-    ``files`` se incluye si hay al menos una app de documentos.
+    ``files`` se incluye si hay al menos una app de documentos. Con
+    ``host="office"`` solo se ofrecen las acciones del complemento de Office,
+    sobre el documento activo (sin parámetro ``doc``).
     """
     enabled = set(apps)
     if enabled & {"writer", "calc", "impress", "base"}:
@@ -668,15 +724,31 @@ def tools_for(apps: list[str] | tuple[str, ...]) -> list[dict]:
         enabled.add("files")  # attachment_prepare
     tools = []
     for action in ACTIONS:
-        if action["app"] in enabled:
+        if action["app"] not in enabled:
+            continue
+        if host == "office":
+            if action["name"] not in OFFICE_ACTIONS:
+                continue
             tools.append(
                 {
                     "name": action["name"],
-                    "description": action["description"],
-                    "input_schema": copy.deepcopy(action["input_schema"]),
+                    "description": OFFICE_DESCRIPTIONS.get(action["name"], action["description"]),
+                    "input_schema": _strip_doc(action["input_schema"]),
                 }
             )
+            continue
+        tools.append(
+            {
+                "name": action["name"],
+                "description": action["description"],
+                "input_schema": copy.deepcopy(action["input_schema"]),
+            }
+        )
     return tools
+
+
+def allowed_on(name: str, host: str = "libreoffice") -> bool:
+    return name in ACTIONS_BY_NAME and (host != "office" or name in OFFICE_ACTIONS)
 
 
 def is_allowed(name: str) -> bool:

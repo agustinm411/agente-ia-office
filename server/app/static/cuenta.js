@@ -53,7 +53,7 @@
       const state = d.revoked ? "Revocado" : d.online ? "Conectado" : "Desconectado (visto " + fmtDate(d.last_seen) + ")";
       const btn = d.revoked ? "—" : h("button", { type: "button", class: "secondary", "aria-label": "Revocar " + (d.name || "equipo"),
         onclick: async () => { if (confirm("¿Revocar este equipo? Dejará de funcionar hasta volver a vincularlo.")) { await api("POST", "/api/devices/" + d.id + "/revoke"); announce("Equipo revocado."); loadDevices(); } } }, "Revocar");
-      tb.append(h("tr", null, h("td", { text: d.name || "—" }), h("td", { text: d.kind === "agent" ? "Agente local" : "Extensión" }),
+      tb.append(h("tr", null, h("td", { text: d.name || "—" }), h("td", { text: d.kind === "agent" ? "Agente local" : (/^Microsoft Office/.test(d.os || "") ? "Complemento de Office" : "Extensión") }),
         h("td", { text: d.os || "—" }), h("td", { text: d.lo_version || "—" }), h("td", { text: state }), h("td", null, btn)));
     }
     if (!data.devices.length) tb.append(h("tr", null, h("td", { colspan: "6", text: "Sin equipos vinculados." })));

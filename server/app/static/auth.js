@@ -142,7 +142,8 @@
         const res = await api("GET", "/api/devices/lookup?code=" + encodeURIComponent(code));
         current = res.user_code;
         const info = res.info || {};
-        const kind = info.kind === "extension" ? "Extensión de LibreOffice" : "Agente local";
+        const office = /^Microsoft Office/.test(info.os || "");
+        const kind = info.kind === "extension" ? (office ? "Complemento de Microsoft Office" : "Extensión de LibreOffice") : "Agente local";
         document.getElementById("device-info").textContent =
           kind + " en «" + (info.name || "equipo sin nombre") + "» (" + (info.os || "sistema desconocido") + "). Código " + res.user_code + ".";
         box.hidden = false;

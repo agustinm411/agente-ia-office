@@ -246,7 +246,7 @@
   async function renderDevices() {
     const data = await api("GET", "/api/admin/devices");
     const rows = data.devices.map((d) => h("tr", null, h("td", { text: d.email }), h("td", { text: d.name || "—" }),
-      h("td", { text: d.kind === "agent" ? "Agente local" : "Extensión" }), h("td", { text: d.os || "—" }), h("td", { text: d.lo_version || "—" }),
+      h("td", { text: d.kind === "agent" ? "Agente local" : (/^Microsoft Office/.test(d.os || "") ? "Complemento de Office" : "Extensión") }), h("td", { text: d.os || "—" }), h("td", { text: d.lo_version || "—" }),
       h("td", { text: d.agent_version || "—" }), h("td", { text: d.revoked ? "Revocado" : d.online ? "Conectado" : "Desconectado" }), h("td", { text: fmtDate(d.last_seen) }),
       h("td", null, d.revoked ? "—" : h("button", { type: "button", class: "secondary", onclick: async () => {
         if (!confirm("¿Revocar este equipo?")) return; await api("POST", "/api/admin/devices/" + d.id + "/revoke"); announce("Equipo revocado."); renderDevices();

@@ -18,7 +18,7 @@ from . import billing
 from .config import settings
 from .db import init_db, session_scope
 from .models import User
-from .routes import admin, agent, auth, chat, devices, me, payments, updates
+from .routes import admin, agent, auth, chat, devices, me, office, payments, updates
 from .security import hash_password
 
 log = logging.getLogger("ofiagente")
@@ -59,7 +59,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="OfiAgente", lifespan=lifespan, docs_url=None, redoc_url=None)
 
-for r in (auth, devices, chat, agent, me, admin, payments, updates):
+for r in (auth, devices, chat, agent, me, admin, payments, updates, office):
     app.include_router(r.router)
 
 
@@ -67,7 +67,8 @@ for r in (auth, devices, chat, agent, me, admin, payments, updates):
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "DENY")
+    if not request.url.path.startswith("/office/"):  # Office puede alojar el panel en un marco
+        response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "same-origin")
     response.headers.setdefault(
         "Content-Security-Policy",
