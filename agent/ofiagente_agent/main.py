@@ -227,6 +227,26 @@ class Agent:
         return 0
 
 
+def acquire_lock():
+    """Evita dos agentes a la vez para la misma persona. Devuelve el archivo bloqueado o None."""
+    os.makedirs(config.config_dir(), exist_ok=True)
+    fh = open(os.path.join(config.config_dir(), "agent.lock"), "a+")
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fh.close()
+        return None
+    return fh
+
+
 # --------------------------------------------------------------------- CLI
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="ofiagente-agente", description="Agente local de OfiAgente.")
@@ -257,6 +277,10 @@ def main(argv=None) -> int:
         return 0
 
     # ejecutar
+    lock = acquire_lock()
+    if lock is None:
+        log.info("Ya hay un agente en ejecución; se sale.")
+        return 0
     agent_holder = {}
 
     def _stop(*_):

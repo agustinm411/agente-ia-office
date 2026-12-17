@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Vincular OfiAgente
+Comment=Vincula este equipo con tu cuenta del asistente de IA
+Exec=/usr/bin/ofiagente-agente vincular
+Terminal=true
+Categories=Office;

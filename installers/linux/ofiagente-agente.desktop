@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=OfiAgente (agente local)
+Name[es]=OfiAgente (agente local)
+Comment=Permite que el asistente de IA trabaje con tus documentos
+Exec=/usr/bin/ofiagente-agente
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

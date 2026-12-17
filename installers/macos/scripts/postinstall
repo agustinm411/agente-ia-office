@@ -1,0 +1,11 @@
+#!/bin/sh
+# Carga el agente para la persona que tiene la sesión abierta.
+PLIST="/Library/LaunchAgents/org.ofiagente.agente.plist"
+chown root:wheel "$PLIST"; chmod 644 "$PLIST"
+USER_NAME="$(stat -f %Su /dev/console)"
+if [ -n "$USER_NAME" ] && [ "$USER_NAME" != "root" ]; then
+  UID_NUM="$(id -u "$USER_NAME")"
+  launchctl bootout "gui/$UID_NUM" "$PLIST" 2>/dev/null || true
+  launchctl bootstrap "gui/$UID_NUM" "$PLIST" || true
+fi
+exit 0
