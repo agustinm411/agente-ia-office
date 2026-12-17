@@ -6,7 +6,7 @@ El documento de concepto (v0.2) dejaba estos puntos abiertos. Los resolví así,
 
 | Tema | Decisión | Dónde se cambia |
 |---|---|---|
-| Nombre | «OfiAgente» (provisional) | `core/ofiagente_core/__init__.py` (`PRODUCT_NAME`) y textos |
+| Nombre | «OfiAgente» (confirmado) | `core/ofiagente_core/__init__.py` (`PRODUCT_NAME`) y textos |
 | Dominio | Nunca en el código. Ejemplo: `https://oficina.example.com` | `.env` y `--server-url` al construir |
 | Inicio de sesión | Correo y contraseña. TOTP opcional para usuarios y obligatorio para administradores | — |
 | Alta de usuarios | Se elige en el panel: solo por invitación (valor inicial), registro abierto o registro con aprobación del administrador. Quienes se registran sin invitación reciben el plan elegido en el panel (o ninguno) | Panel → Configuración → Alta de usuarios |
