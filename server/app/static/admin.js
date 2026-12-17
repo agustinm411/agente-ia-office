@@ -46,6 +46,8 @@
   }
 
   // ------------------------------------------------------------ usuarios
+  const STATUS_LABEL = { active: "Activo", suspended: "Suspendido", pending: "Pendiente de aprobación" };
+
   async function renderUsers() {
     const [data, pl] = await Promise.all([api("GET", "/api/admin/users"), api("GET", "/api/admin/plans")]);
     plans = pl.plans;
@@ -79,7 +81,7 @@
       return h("tr", null,
         h("th", { scope: "row" }, h("button", { type: "button", class: "secondary", onclick: () => editUser(u) }, u.email)),
         h("td", { text: u.name || "—" }), h("td", { text: u.role === "admin" ? "Admin" : "Usuario" }),
-        h("td", { text: u.status === "active" ? "Activo" : "Suspendido" }), h("td", { text: u.plan || "—" }),
+        h("td", { text: STATUS_LABEL[u.status] || u.status }), h("td", { text: u.plan || "—" }),
         h("td", { text: u.apps.map((a) => APPS_LABEL[a]).join(", ") }),
         h("td", { text: q.used + " / " + q.limit + (q.blocked ? " (bloqueado)" : q.alert ? " (80 %)" : "") }),
         h("td", { text: (SUB[u.subscription.status] || u.subscription.status) + (u.subscription.period_end ? " hasta " + fmtDate(u.subscription.period_end) : "") }));
@@ -89,7 +91,18 @@
       h("td", { text: i.email }), h("td", { text: planName(i.plan_id) }), h("td", { text: (i.expired ? "Expirada " : "Vence ") + fmtDate(i.expires_at) }),
       h("td", null, h("button", { type: "button", class: "secondary", "aria-label": "Anular invitación de " + i.email, onclick: async () => { await api("DELETE", "/api/admin/invitations/" + i.id); renderUsers(); } }, "Anular")))));
     const invitesBox = h("div", { id: "invites-box" }, invitesTable(data.invitations));
-    panel.replaceChildren(h("h2", { text: "Usuarios" }),
+    const pendingUsers = data.users.filter((u) => u.status === "pending");
+    const pendingBox = pendingUsers.length ? h("div", null, table("Solicitudes de cuenta por aprobar", ["Correo", "Nombre", "Pedida el", "Acción"],
+      pendingUsers.map((u) => h("tr", null, h("td", { text: u.email }), h("td", { text: u.name || "—" }), h("td", { text: u.created_at ? fmtDate(u.created_at) : "—" }),
+        h("td", null, h("div", { class: "row" },
+          h("button", { type: "button", "aria-label": "Aprobar a " + u.email, onclick: async () => {
+            await api("PATCH", "/api/admin/users/" + u.id, { status: "active" }); announce("Cuenta de " + u.email + " aprobada."); renderUsers();
+          } }, "Aprobar"),
+          h("button", { type: "button", class: "secondary", "aria-label": "Rechazar a " + u.email, onclick: async () => {
+            if (!confirm("¿Rechazar y eliminar la solicitud de " + u.email + "?")) return;
+            await api("DELETE", "/api/admin/users/" + u.id); announce("Solicitud de " + u.email + " rechazada."); renderUsers();
+          } }, "Rechazar"))))))) : null;
+    panel.replaceChildren(h("h2", { text: "Usuarios" }), pendingBox || "",
       table("Usuarios (elige un correo para editar)", ["Correo", "Nombre", "Rol", "Estado", "Plan", "Apps", "Peticiones del mes", "Suscripción"], rows),
       h("div", { id: "user-editor" }),
       inviteForm,
@@ -99,7 +112,7 @@
       const box = document.getElementById("user-editor");
       const form = h("form", { class: "card", novalidate: true });
       const name = h("input", { type: "text", value: u.name || "" });
-      const status = h("select", null, h("option", { value: "active", selected: u.status === "active", text: "Activo" }), h("option", { value: "suspended", selected: u.status === "suspended", text: "Suspendido" }));
+      const status = h("select", null, Object.entries(STATUS_LABEL).map(([k, v]) => h("option", { value: k, selected: u.status === k, text: v })));
       const planSel = planSelect(u.plan_id, true);
       const override = h("input", { type: "checkbox", id: "ov-" + u.id, checked: u.apps_override !== null });
       const msg = msgEl();
@@ -259,8 +272,12 @@
 
   // -------------------------------------------------------- configuración
   async function renderConfig() {
-    const c = await api("GET", "/api/admin/config");
+    const [c, pl] = await Promise.all([api("GET", "/api/admin/config"), api("GET", "/api/admin/plans")]);
     const form = h("form", { novalidate: true });
+    const signupModes = { invite: "Solo por invitación", open: "Registro abierto (cualquiera puede crear su cuenta)", approval: "Registro con aprobación del administrador" };
+    const signupMode = h("select", null, Object.entries(signupModes).map(([k, v]) => h("option", { value: k, selected: c.signup_mode === k, text: v })));
+    const signupPlan = h("select", null, h("option", { value: "0", text: "Sin plan" }),
+      pl.plans.map((p) => h("option", { value: String(p.id), selected: p.id === c.signup_plan_id, text: p.name })));
     const inputs = {};
     const num = (k, label, hint, step) => { inputs[k] = h("input", { type: "number", step: step || "any", value: String(c[k]) }); return field(label, inputs[k], hint); };
     inputs.model = h("input", { type: "text", value: c.model });
@@ -268,6 +285,9 @@
     const kinds = { send: "Enviar correos", delete: "Borrar", overwrite: "Sobrescribir archivos" };
     const msg = msgEl();
     form.append(h("h2", { text: "Configuración global" }),
+      h("fieldset", null, h("legend", { text: "Alta de usuarios" }),
+        field("Modo de alta", signupMode, "Con registro abierto o con aprobación, la página de inicio de sesión muestra «Crear una cuenta»."),
+        field("Plan para quienes se registran sin invitación", signupPlan)),
       field("Modelo", inputs.model, "Identificador del modelo de Anthropic."),
       field("Esfuerzo de razonamiento", inputs.effort, "Más esfuerzo = mejores resultados en tareas difíciles, pero más costo."),
       num("monthly_spend_limit_usd", "Límite total de gasto mensual (USD)", "Al llegar al límite se bloquean las peticiones de todos."),
@@ -283,7 +303,8 @@
       msg, h("button", { type: "submit" }, "Guardar configuración"));
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const body = { model: inputs.model.value, effort: inputs.effort.value, confirm_kinds: checked(form, "confirm") };
+      const body = { model: inputs.model.value, effort: inputs.effort.value, confirm_kinds: checked(form, "confirm"),
+        signup_mode: signupMode.value, signup_plan_id: Number(signupPlan.value) };
       for (const k of Object.keys(inputs)) if (!["model", "effort"].includes(k)) body[k] = Number(inputs[k].value);
       act(msg, () => api("PUT", "/api/admin/config", body), "Configuración guardada.");
     });

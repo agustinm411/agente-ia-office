@@ -115,7 +115,7 @@ def delete_invitation(inv_id: int, p: Principal = Depends(admin), db: Session = 
 
 class UserPatch(BaseModel):
     name: str | None = None
-    status: str | None = Field(None, pattern="^(active|suspended)$")
+    status: str | None = Field(None, pattern="^(active|suspended|pending)$")
     plan_id: int | None = None
     apps_override: list[str] | None = None
     clear_apps_override: bool = False
@@ -128,14 +128,19 @@ def patch_user(user_id: int, data: UserPatch, p: Principal = Depends(admin), db:
     if u is None:
         raise HTTPException(404, "Usuario no encontrado.")
     changes = data.model_dump(exclude_unset=True)
-    if u.id == p.user.id and (data.status == "suspended" or data.role == "user"):
+    if u.id == p.user.id and (data.status in ("suspended", "pending") or data.role == "user"):
         raise HTTPException(400, "No puedes suspenderte ni quitarte el rol de administrador.")
     if data.name is not None:
         u.name = data.name[:120]
     if data.status is not None:
+        approved = u.status == "pending" and data.status == "active"
         u.status = data.status
-        if data.status == "suspended":
+        if data.status != "active":
             u.token_version += 1
+        if approved:
+            mailer.send_system(u.email, "Tu cuenta fue aprobada",
+                        "Hola %s:\n\nEl administrador aprobó tu cuenta. Ya puedes entrar en %s/login\n"
+                        % (u.name or "", settings.public_url.rstrip("/")))
     if "plan_id" in changes:
         if data.plan_id is not None and db.get(Plan, data.plan_id) is None:
             raise HTTPException(400, "Plan no existe.")
@@ -500,11 +505,18 @@ class ConfigIn(BaseModel):
     alert_ratio: float | None = Field(None, gt=0, lt=1)
     grace_days: int | None = Field(None, ge=0, le=60)
     expiring_notice_days: int | None = Field(None, ge=0, le=60)
+    signup_mode: str | None = Field(None, pattern="^(invite|open|approval)$")
+    signup_plan_id: int | None = Field(None, ge=0)  # 0 = sin plan
 
 
 @router.put("/config")
 def put_cfg(data: ConfigIn, p: Principal = Depends(admin), db: Session = Depends(get_db)):
     changes = data.model_dump(exclude_none=True)
+    if "signup_plan_id" in changes:
+        if changes["signup_plan_id"] == 0:
+            changes["signup_plan_id"] = None
+        elif db.get(Plan, changes["signup_plan_id"]) is None:
+            raise HTTPException(400, "Plan no existe.")
     if "confirm_kinds" in changes:
         bad = [k for k in changes["confirm_kinds"] if k not in ("send", "delete", "overwrite")]
         if bad:

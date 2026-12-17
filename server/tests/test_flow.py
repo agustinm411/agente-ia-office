@@ -299,3 +299,46 @@ def test_no_predefined_plans_and_admin_without_plan(client):
             raise AssertionError("debió bloquear")
         except QuotaError as exc:
             assert "plan asignado" in str(exc)
+
+
+def test_signup_modes(client, outbox):
+    from app.models import Plan
+
+    body = {"email": "Libre@Example.com", "name": "Libre", "password": "Clave-Segura-789"}
+    # Por defecto: solo invitación.
+    assert client.get("/api/auth/signup-mode").json()["mode"] == "invite"
+    assert client.post("/api/auth/signup", json=body).status_code == 403
+
+    make_user("jefa@example.com", role="admin", totp=True)
+    admin_c = TestClient(app)
+    admin_c.headers["X-Requested-With"] = "ofiagente"
+    login(admin_c, "jefa@example.com", totp=True)
+    with dbmod.session_scope() as db:
+        plan_id = db.query(Plan).filter_by(name="Prueba de pago").one().id
+    r = admin_c.put("/api/admin/config", json={"signup_mode": "open", "signup_plan_id": plan_id})
+    assert r.status_code == 200 and r.json()["signup_mode"] == "open"
+    assert admin_c.put("/api/admin/config", json={"signup_mode": "nada"}).status_code == 422
+
+    # Registro abierto: cuenta activa con el plan elegido y sesión iniciada.
+    anon = TestClient(app, headers={"X-Requested-With": "ofiagente"})
+    r = anon.post("/api/auth/signup", json=body)
+    assert r.json()["status"] == "active"
+    me = anon.get("/api/auth/me").json()
+    assert me["email"] == "libre@example.com" and me["plan"] == "Prueba de pago"
+    assert anon.post("/api/auth/signup", json=body).status_code == 409
+
+    # Con aprobación: queda pendiente, no entra, y se avisa al administrador.
+    admin_c.put("/api/admin/config", json={"signup_mode": "approval", "signup_plan_id": 0})
+    anon2 = TestClient(app, headers={"X-Requested-With": "ofiagente"})
+    body2 = dict(body, email="espera@example.com")
+    assert anon2.post("/api/auth/signup", json=body2).json()["status"] == "pending"
+    assert any(m["To"] == "jefa@example.com" for m in outbox)
+    r = anon2.post("/api/auth/login", json={"email": "espera@example.com", "password": body["password"]})
+    assert r.status_code == 403 and "aprobación" in r.json()["detail"]
+    users = admin_c.get("/api/admin/users").json()["users"]
+    pend = next(u for u in users if u["email"] == "espera@example.com")
+    assert pend["status"] == "pending" and pend["plan"] is None
+    assert admin_c.patch("/api/admin/users/%d" % pend["id"], json={"status": "active"}).status_code == 200
+    assert any(m["To"] == "espera@example.com" for m in outbox)
+    r = anon2.post("/api/auth/login", json={"email": "espera@example.com", "password": body["password"]})
+    assert r.status_code == 200

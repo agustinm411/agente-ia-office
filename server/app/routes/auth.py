@@ -23,7 +23,9 @@ from ..security import (
     verify_password,
     verify_totp,
 )
-from ..services import audit, quota_status, user_apps
+from .. import mailer
+from ..models import Plan
+from ..services import audit, get_config, quota_status, user_apps
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -94,6 +96,8 @@ def login(data: LoginIn, request: Request, response: Response, db: Session = Dep
         raise HTTPException(401, "Correo o contraseña incorrectos.")
     if user.status == "suspended":
         raise HTTPException(403, "Tu cuenta está suspendida.")
+    if user.status == "pending":
+        raise HTTPException(403, "Tu cuenta espera la aprobación del administrador. Te avisaremos por correo.")
     mfa = False
     if user.totp_enabled:
         if not data.totp:
@@ -160,6 +164,60 @@ def register(data: RegisterIn, response: Response, db: Session = Depends(get_db)
     db.commit()
     set_session(response, user, False)
     return {"ok": True}
+
+
+@router.get("/signup-mode")
+def signup_mode(db: Session = Depends(get_db)):
+    """Modo de alta elegido en el panel: invite, open o approval."""
+    return {"mode": get_config(db).get("signup_mode", "invite")}
+
+
+class SignupIn(BaseModel):
+    email: EmailStr
+    name: str
+    password: str
+
+
+@router.post("/signup")
+def signup(data: SignupIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    """Registro sin invitación (solo si el panel lo permite)."""
+    cfg = get_config(db)
+    mode = cfg.get("signup_mode", "invite")
+    if mode not in ("open", "approval"):
+        raise HTTPException(403, "El registro es solo por invitación.")
+    ip = request.client.host if request.client else "?"
+    attempt = _throttle(db, "signup|%s" % ip)
+    attempt.count += 1  # limita cuentas nuevas por IP cada 15 minutos
+    db.commit()
+    email = data.email.lower()
+    name = data.name.strip()[:120]
+    if not name:
+        raise HTTPException(400, "Escribe tu nombre.")
+    problems = password_problems(data.password)
+    if problems:
+        raise HTTPException(400, "La contraseña " + ", ".join(problems) + ".")
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(409, "Ya existe una cuenta con ese correo.")
+    plan_id = cfg.get("signup_plan_id")
+    if plan_id and db.get(Plan, plan_id) is None:
+        plan_id = None
+    status = "active" if mode == "open" else "pending"
+    user = User(email=email, name=name, password_hash=hash_password(data.password),
+                role="user", plan_id=plan_id, status=status)
+    db.add(user)
+    db.flush()
+    get_subscription(db, user.id)
+    audit(db, "user.signup", user_id=user.id, ip=ip, mode=mode)
+    db.commit()
+    if status == "active":
+        set_session(response, user, False)
+        return {"ok": True, "status": "active"}
+    admins = db.scalars(select(User).where(User.role == "admin", User.status == "active")).all()
+    for a in admins:
+        mailer.send_system(a.email, "Nueva cuenta por aprobar",
+                           "%s (%s) pidió una cuenta. Apruébala o recházala en %s/admin (Usuarios).\n"
+                           % (name, email, settings.public_url.rstrip("/")))
+    return {"ok": True, "status": "pending"}
 
 
 class PasswordIn(BaseModel):

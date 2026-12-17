@@ -80,4 +80,9 @@ DEFAULT_GLOBAL_CONFIG = {
     "alert_ratio": 0.8,
     "grace_days": 3,
     "expiring_notice_days": 5,
+    # Alta de usuarios: invite (solo por invitación), open (registro abierto)
+    # o approval (registro con aprobación del administrador).
+    "signup_mode": "invite",
+    # Plan que reciben quienes se registran sin invitación (None = sin plan).
+    "signup_plan_id": None,
 }

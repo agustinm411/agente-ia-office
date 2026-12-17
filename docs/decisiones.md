@@ -9,7 +9,7 @@ El documento de concepto (v0.2) dejaba estos puntos abiertos. Los resolví así,
 | Nombre | «OfiAgente» (provisional) | `core/ofiagente_core/__init__.py` (`PRODUCT_NAME`) y textos |
 | Dominio | Nunca en el código. Ejemplo: `https://oficina.example.com` | `.env` y `--server-url` al construir |
 | Inicio de sesión | Correo y contraseña. TOTP opcional para usuarios y obligatorio para administradores | — |
-| Alta de usuarios | Solo por invitación del administrador | Panel → Usuarios |
+| Alta de usuarios | Se elige en el panel: solo por invitación (valor inicial), registro abierto o registro con aprobación del administrador. Quienes se registran sin invitación reciben el plan elegido en el panel (o ninguno) | Panel → Configuración → Alta de usuarios |
 | Versión mínima de LibreOffice | 24.2 | `extension/description.xml` y dependencias de los paquetes |
 | Modelo | `claude-sonnet-5-5`, el que nombra el documento. Effort `medium`, pensamiento adaptativo y respaldo automático en el servidor ante rechazos | Panel → Configuración, o `OFIAGENTE_MODEL` |
 | Correo saliente | SMTP genérico por usuario (contraseña cifrada), con ayudas para Gmail y Outlook. Solo para enviar documentos | Mi cuenta → Correo |
@@ -19,6 +19,13 @@ El documento de concepto (v0.2) dejaba estos puntos abiertos. Los resolví así,
 No hay planes predefinidos. El administrador los crea desde el panel (Planes) con su precio en CLP, su cuota mensual y las aplicaciones habilitadas.
 
 El administrador inicial se crea sin plan. Para usar el chat, debe crear un plan y asignárselo en Usuarios. Mientras un usuario no tenga plan, el chat le avisa que falta asignarle uno.
+
+## Alta de usuarios
+
+- **Solo por invitación:** el administrador invita desde Usuarios.
+- **Registro abierto:** la página de inicio de sesión muestra «Crear una cuenta»; la cuenta queda activa al momento.
+- **Con aprobación:** la cuenta queda «Pendiente de aprobación» y no puede entrar. Se avisa por correo a los administradores; en Usuarios aparece «Solicitudes de cuenta por aprobar» con Aprobar y Rechazar. Al aprobar se avisa por correo a la persona.
+- No se verifica el correo al registrarse. Se limitan los registros a 8 por IP cada 15 minutos.
 
 ## Cuotas, pagos y seguridad
 

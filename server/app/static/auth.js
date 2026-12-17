@@ -35,19 +35,41 @@
       }
     });
     document.getElementById("email").focus();
+    api("GET", "/api/auth/signup-mode", null, { allow401: true }).then((r) => {
+      if (r.mode !== "invite") document.getElementById("signup-link").hidden = false;
+    }).catch(() => {});
   }
 
   if (page === "registro") {
     const token = params.get("token") || "";
     const form = document.getElementById("register-form");
     const intro = document.getElementById("intro");
-    api("GET", "/api/auth/invitation/" + encodeURIComponent(token), null, { allow401: true })
-      .then((info) => {
-        intro.textContent = "Invitación para " + info.email + ". Completa tus datos.";
+    let mode = "invite";
+    const fail = (msg) => { intro.textContent = msg; intro.setAttribute("role", "alert"); };
+    if (token) {
+      api("GET", "/api/auth/invitation/" + encodeURIComponent(token), null, { allow401: true })
+        .then((info) => {
+          intro.textContent = "Invitación para " + info.email + ". Completa tus datos.";
+          form.hidden = false;
+          form.name.focus();
+        })
+        .catch((ex) => fail(ex.message));
+    } else {
+      api("GET", "/api/auth/signup-mode", null, { allow401: true }).then((r) => {
+        mode = r.mode;
+        if (mode === "invite") {
+          fail("El registro es solo por invitación. Pide una invitación al administrador.");
+          return;
+        }
+        intro.textContent = mode === "approval"
+          ? "Completa tus datos. El administrador revisará tu solicitud y te avisará por correo."
+          : "Completa tus datos para crear tu cuenta.";
+        document.getElementById("email-box").hidden = false;
+        form.email.required = true;
         form.hidden = false;
-        form.name.focus();
-      })
-      .catch((ex) => { intro.textContent = ex.message; intro.setAttribute("role", "alert"); });
+        form.email.focus();
+      }).catch((ex) => fail(ex.message));
+    }
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       err().textContent = "";
@@ -57,8 +79,19 @@
         return;
       }
       try {
-        await api("POST", "/api/auth/register", { token, name: form.name.value, password: form.password.value });
-        location.href = "/cuenta?bienvenida=1";
+        if (token) {
+          await api("POST", "/api/auth/register", { token, name: form.name.value, password: form.password.value });
+          location.href = "/cuenta?bienvenida=1";
+          return;
+        }
+        const r = await api("POST", "/api/auth/signup", { email: form.email.value.trim(), name: form.name.value, password: form.password.value }, { allow401: true });
+        if (r.status === "active") { location.href = "/cuenta?bienvenida=1"; return; }
+        form.hidden = true;
+        intro.removeAttribute("role");
+        intro.textContent = "Solicitud enviada. Cuando el administrador apruebe tu cuenta te avisaremos por correo y podrás entrar.";
+        intro.setAttribute("tabindex", "-1");
+        intro.focus();
+        announce(intro.textContent);
       } catch (ex) { err().textContent = ex.message; }
     });
   }
