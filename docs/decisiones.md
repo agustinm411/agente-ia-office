@@ -1,0 +1,80 @@
+# Decisiones tomadas
+
+El documento de concepto (v0.2) dejaba estos puntos abiertos. Los resolví así, y todos se pueden cambiar.
+
+## Producto
+
+| Tema | Decisión | Dónde se cambia |
+|---|---|---|
+| Nombre | «OfiAgente» (provisional) | `core/ofiagente_core/__init__.py` (`PRODUCT_NAME`) y textos |
+| Dominio | Nunca en el código. Ejemplo: `https://oficina.example.com` | `.env` y `--server-url` al construir |
+| Inicio de sesión | Correo y contraseña. TOTP opcional para usuarios y obligatorio para administradores | — |
+| Alta de usuarios | Solo por invitación del administrador | Panel → Usuarios |
+| Versión mínima de LibreOffice | 24.2 | `extension/description.xml` y dependencias de los paquetes |
+| Modelo | `claude-sonnet-5-5`, el que nombra el documento. Effort `medium`, pensamiento adaptativo y respaldo automático en el servidor ante rechazos | Panel → Configuración, o `OFIAGENTE_MODEL` |
+| Correo saliente | SMTP genérico por usuario (contraseña cifrada), con ayudas para Gmail y Outlook. Solo para enviar documentos | Mi cuenta → Correo |
+
+## Planes iniciales
+
+Se crean solo si no hay ninguno.
+
+| Plan | Precio | Peticiones al mes |
+|---|---|---|
+| Invitado | 0 CLP | 300 |
+| Hogar Básico | 4.990 CLP | 150 |
+| Hogar Completo | 9.990 CLP | 400 |
+
+El administrador inicial recibe el plan Invitado.
+
+## Cuotas, pagos y seguridad
+
+- **Cuotas:**
+  - una petición es un mensaje del usuario, sin importar cuántas acciones genere;
+  - alerta al 80 % y bloqueo al 100 %;
+  - los ajustes manuales suman o restan peticiones del mes.
+- **Gasto real:** se calcula por tokens con precios configurables. Si se supera el límite global en USD del mes, se bloquean las peticiones nuevas.
+- **Pagos:**
+  - Mercado Pago con suscripción (preapproval) y firma HMAC verificada;
+  - pagos manuales que valida el administrador, con comprobante adjunto.
+- **Estados de la suscripción:**
+  - aviso 5 días antes del vencimiento;
+  - 3 días de gracia;
+  - después, suspensión.
+- **Confirmaciones:** antes de enviar, borrar o sobrescribir. En la extensión es un cuadro Sí/No con «No» por defecto; en la web, un diálogo con el foco en «Rechazar». Los tipos se configuran en el panel.
+- **Contraseñas:**
+  - hash con argon2;
+  - inicio de sesión con límite de intentos;
+  - cookies `HttpOnly` con protección CSRF.
+- **Equipos:** se vinculan con un código de 8 caracteres que se aprueba en la web (`/vincular`). En el servidor solo se guarda el hash del token. Cada equipo se puede revocar.
+
+## Arquitectura
+
+- **Lenguaje:** Python en todo. El núcleo solo usa la biblioteca estándar y sirve para Python 3.8 o superior, porque corre con el Python que trae LibreOffice en cada sistema.
+- **Quién ejecuta las acciones:**
+  - con el documento abierto, la extensión, sobre el documento real (se deshace con Ctrl+Z);
+  - desde el chat web, el agente local, en un LibreOffice sin interfaz con perfil propio.
+- **Carpetas permitidas:** el agente solo toca archivos dentro de ellas. Por defecto, Documentos; se cambia con `roots` en `config.json`.
+- **Comunicación:** el agente no abre puertos. Pregunta al servidor por HTTPS con espera larga de 25 s.
+- **Servidor:** FastAPI y SQLAlchemy 2, con PostgreSQL en Docker (SQLite para desarrollo).
+- **Interfaz de la extensión:** ventana no modal más un panel lateral con los mismos controles. En el panel, los botones de abajo se apilan en una columna si el espacio es estrecho.
+- **Atajos:** Ctrl/Cmd+Alt/Opción+Mayús + A, S, L, X, E, N, M, H. Son combinaciones que LibreOffice 24.2 no usa. Las letras C, G, K, P y V ya estaban ocupadas.
+
+## Instalación y actualización
+
+| Sistema | Instalador | Arranque del agente | Actualización del agente |
+|---|---|---|---|
+| Windows | MSI por usuario (no pide administrador) | Clave `Run` del usuario. Accesos en el menú Inicio: iniciar, vincular y estado | Automática y silenciosa (msiexec) |
+| macOS | pkg (se construye en un Mac) | LaunchAgent | Se abre el instalador |
+| Linux | deb y rpm | Autoarranque de la sesión gráfica (`/etc/xdg/autostart`). En el menú: «Vincular OfiAgente» | Por el gestor de paquetes (queda un aviso en el registro) |
+
+En los tres sistemas:
+- **Extensión:** el agente la instala por usuario la primera vez y la actualiza sola (`unopkg add --force`), con verificación SHA-256.
+- **Vinculación:** si no hay token, el agente abre el navegador en `/vincular` con el código ya escrito.
+
+## Pendiente o sin probar
+
+- **macOS:** el instalador `.pkg` y el lanzador no se pudieron probar porque no hay un Mac disponible.
+- **Windows:** el MSI se construyó con wixl, pero no se instaló en un Windows real.
+- **Lectores de pantalla:** falta probar con NVDA, JAWS, Orca y VoiceOver. La interfaz usa controles nativos de LibreOffice con etiquetas, así que debería leerse bien, pero hay que verificarlo.
+- **Docker:** la imagen no se construyó porque no había Docker disponible. El servidor sí se probó con el mismo comando de arranque y con PostgreSQL 16.
+- **Firma de código:** los instaladores no están firmados. Windows SmartScreen y Gatekeeper de macOS mostrarán avisos.

@@ -1,0 +1,12 @@
+.git
+**/__pycache__
+**/*.pyc
+dist
+build
+.env
+server/data
+server/tests
+core/tests
+agent
+extension
+installers

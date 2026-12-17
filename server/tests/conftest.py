@@ -7,7 +7,8 @@ import pytest
 
 _tmp = tempfile.mkdtemp(prefix="ofiagente-test-")
 os.environ["OFIAGENTE_SECRET_KEY"] = "prueba-" + "x" * 40
-os.environ["OFIAGENTE_DATABASE_URL"] = "sqlite:///%s/test.db" % _tmp
+# OFIAGENTE_TEST_DATABASE_URL permite probar contra PostgreSQL.
+os.environ["OFIAGENTE_DATABASE_URL"] = os.environ.get("OFIAGENTE_TEST_DATABASE_URL") or "sqlite:///%s/test.db" % _tmp
 os.environ["OFIAGENTE_SECURE_COOKIES"] = "false"
 os.environ["OFIAGENTE_SCHEDULER"] = "false"
 os.environ["OFIAGENTE_RELEASES_DIR"] = os.path.join(_tmp, "releases")
