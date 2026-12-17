@@ -115,7 +115,7 @@ def delete_invitation(inv_id: int, p: Principal = Depends(admin), db: Session = 
 
 class UserPatch(BaseModel):
     name: str | None = None
-    status: str | None = Field(None, pattern="^(active|suspended|pending)$")
+    status: str | None = Field(None, pattern="^(active|suspended|pending|unverified)$")
     plan_id: int | None = None
     apps_override: list[str] | None = None
     clear_apps_override: bool = False
@@ -486,7 +486,7 @@ def audit_log(user_id: int | None = None, kind: str | None = None, before_id: in
 # ------------------------------------------------------------- configuración
 @router.get("/config")
 def get_cfg(p: Principal = Depends(admin), db: Session = Depends(get_db)):
-    return get_config(db)
+    return dict(get_config(db), system_mail_enabled=mailer.system_mail_enabled())
 
 
 class ConfigIn(BaseModel):

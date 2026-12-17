@@ -95,6 +95,7 @@ PAGES = {
     "/": "chat.html",
     "/login": "login.html",
     "/registro": "registro.html",
+    "/verificar": "verificar.html",
     "/vincular": "vincular.html",
     "/cuenta": "cuenta.html",
     "/admin": "admin.html",

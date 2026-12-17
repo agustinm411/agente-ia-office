@@ -85,13 +85,48 @@
           return;
         }
         const r = await api("POST", "/api/auth/signup", { email: form.email.value.trim(), name: form.name.value, password: form.password.value }, { allow401: true });
-        if (r.status === "active") { location.href = "/cuenta?bienvenida=1"; return; }
+        const sentTo = form.email.value.trim();
         form.hidden = true;
         intro.removeAttribute("role");
-        intro.textContent = "Solicitud enviada. Cuando el administrador apruebe tu cuenta te avisaremos por correo y podrás entrar.";
+        intro.textContent = "Te enviamos un correo a " + sentTo + ". Abre el enlace que contiene para confirmar tu correo" +
+          (mode === "approval" ? "; después el administrador revisará tu solicitud." : " y entrar.") +
+          " Si no llega en unos minutos, revisa la carpeta de spam o pide otro en la página Confirmar correo.";
+        document.getElementById("resend-link").hidden = false;
         intro.setAttribute("tabindex", "-1");
         intro.focus();
         announce(intro.textContent);
+      } catch (ex) { err().textContent = ex.message; }
+    });
+  }
+
+  if (page === "verificar") {
+    const token = params.get("token") || "";
+    const intro = document.getElementById("intro");
+    const form = document.getElementById("resend-form");
+    const show = (text, isError) => {
+      intro.textContent = text;
+      if (isError) intro.setAttribute("role", "alert"); else intro.removeAttribute("role");
+      intro.focus();
+      announce(text, isError);
+    };
+    if (token) {
+      api("POST", "/api/auth/verify", { token }, { allow401: true }).then((r) => {
+        if (r.status === "active") { location.href = "/cuenta?bienvenida=1"; return; }
+        show(r.status === "pending"
+          ? "Correo confirmado. El administrador revisará tu solicitud y te avisaremos por correo cuando esté aprobada."
+          : "Tu correo ya estaba confirmado. Puedes entrar.");
+      }).catch((ex) => { show(ex.message, true); form.hidden = false; });
+    } else {
+      intro.textContent = "Escribe tu correo y te enviaremos un nuevo enlace de confirmación.";
+      form.hidden = false;
+      form.email.focus();
+    }
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      err().textContent = "";
+      try {
+        await api("POST", "/api/auth/resend-verification", { email: form.email.value.trim() }, { allow401: true });
+        show("Si ese correo tiene una cuenta sin confirmar, te enviamos un enlace nuevo. Revisa tu bandeja de entrada y la carpeta de spam.");
       } catch (ex) { err().textContent = ex.message; }
     });
   }

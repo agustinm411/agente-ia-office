@@ -13,7 +13,7 @@
 <main id="main">
   <div class="card narrow">
     <h1>Crear tu cuenta</h1>
-    <p id="intro">Revisando tu invitación…</p>
+    <p id="intro" tabindex="-1">Revisando tu invitación…</p>
     <form id="register-form" hidden novalidate>
       <div id="email-box" hidden>
         <label for="email">Correo electrónico</label>
@@ -29,6 +29,7 @@
       <p id="error" class="error" role="alert"></p>
       <button type="submit">Crear cuenta</button>
     </form>
+    <p id="resend-link" hidden><a href="/verificar">Confirmar correo: pedir otro enlace</a></p>
     <p><a href="/login">Ya tengo cuenta: entrar</a></p>
   </div>
 </main>

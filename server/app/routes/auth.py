@@ -16,6 +16,8 @@ from ..security import (
     SESSION_HOURS,
     hash_password,
     make_session_token,
+    make_verify_token,
+    read_verify_token,
     new_totp_secret,
     password_problems,
     token_hash,
@@ -96,6 +98,9 @@ def login(data: LoginIn, request: Request, response: Response, db: Session = Dep
         raise HTTPException(401, "Correo o contraseña incorrectos.")
     if user.status == "suspended":
         raise HTTPException(403, "Tu cuenta está suspendida.")
+    if user.status == "unverified":
+        raise HTTPException(403, "Confirma tu correo con el enlace que te enviamos. "
+                                 "Si no te llegó, pide otro en la página /verificar.")
     if user.status == "pending":
         raise HTTPException(403, "Tu cuenta espera la aprobación del administrador. Te avisaremos por correo.")
     mfa = False
@@ -196,28 +201,83 @@ def signup(data: SignupIn, request: Request, response: Response, db: Session = D
     problems = password_problems(data.password)
     if problems:
         raise HTTPException(400, "La contraseña " + ", ".join(problems) + ".")
-    if db.scalar(select(User).where(User.email == email)):
+    if not mailer.system_mail_enabled():
+        raise HTTPException(503, "El registro no está disponible: falta configurar el correo del sistema.")
+    existing = db.scalar(select(User).where(User.email == email))
+    if existing is not None and existing.status != "unverified":
         raise HTTPException(409, "Ya existe una cuenta con ese correo.")
     plan_id = cfg.get("signup_plan_id")
     if plan_id and db.get(Plan, plan_id) is None:
         plan_id = None
-    status = "active" if mode == "open" else "pending"
-    user = User(email=email, name=name, password_hash=hash_password(data.password),
-                role="user", plan_id=plan_id, status=status)
-    db.add(user)
-    db.flush()
-    get_subscription(db, user.id)
+    if existing is not None:
+        # Nadie confirmó ese correo: el nuevo registro reemplaza al anterior
+        # (evita que alguien «ocupe» un correo ajeno sin confirmarlo).
+        user = existing
+        user.name, user.password_hash, user.plan_id = name, hash_password(data.password), plan_id
+        user.token_version += 1  # invalida enlaces anteriores
+    else:
+        user = User(email=email, name=name, password_hash=hash_password(data.password),
+                    role="user", plan_id=plan_id, status="unverified")
+        db.add(user)
+        db.flush()
+        get_subscription(db, user.id)
     audit(db, "user.signup", user_id=user.id, ip=ip, mode=mode)
     db.commit()
-    if status == "active":
+    _send_verification(user)
+    return {"ok": True, "status": "unverified"}
+
+
+def _send_verification(user: User) -> bool:
+    link = "%s/verificar?token=%s" % (settings.public_url.rstrip("/"),
+                                      make_verify_token(user.id, user.token_version, user.email))
+    return mailer.send_system(
+        user.email, "Confirma tu correo",
+        "Hola %s:\n\nPara confirmar tu correo y continuar con tu cuenta abre este enlace "
+        "(vale 48 horas):\n\n%s\n\nSi no pediste una cuenta, ignora este mensaje.\n" % (user.name or "", link))
+
+
+class VerifyIn(BaseModel):
+    token: str
+
+
+@router.post("/verify")
+def verify_email(data: VerifyIn, response: Response, db: Session = Depends(get_db)):
+    info = read_verify_token(data.token)
+    user = db.get(User, int(info["sub"])) if info else None
+    if user is None or user.email != info.get("email") or user.token_version != info.get("ver"):
+        raise HTTPException(400, "El enlace no es válido o caducó. Pide otro.")
+    if user.status != "unverified":
+        return {"ok": True, "status": user.status}  # ya confirmado antes
+    mode = get_config(db).get("signup_mode", "invite")
+    user.status = "pending" if mode == "approval" else "active"
+    audit(db, "user.email_verified", user_id=user.id)
+    db.commit()
+    if user.status == "active":
         set_session(response, user, False)
         return {"ok": True, "status": "active"}
     admins = db.scalars(select(User).where(User.role == "admin", User.status == "active")).all()
     for a in admins:
         mailer.send_system(a.email, "Nueva cuenta por aprobar",
                            "%s (%s) pidió una cuenta. Apruébala o recházala en %s/admin (Usuarios).\n"
-                           % (name, email, settings.public_url.rstrip("/")))
+                           % (user.name, user.email, settings.public_url.rstrip("/")))
     return {"ok": True, "status": "pending"}
+
+
+class ResendIn(BaseModel):
+    email: EmailStr
+
+
+@router.post("/resend-verification")
+def resend_verification(data: ResendIn, request: Request, db: Session = Depends(get_db)):
+    ip = request.client.host if request.client else "?"
+    attempt = _throttle(db, "resend|%s" % ip)
+    attempt.count += 1
+    db.commit()
+    user = db.scalar(select(User).where(User.email == data.email.lower()))
+    if user is not None and user.status == "unverified":
+        _send_verification(user)
+    # Misma respuesta siempre, para no revelar qué correos tienen cuenta.
+    return {"ok": True}
 
 
 class PasswordIn(BaseModel):

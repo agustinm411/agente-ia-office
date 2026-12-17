@@ -301,7 +301,16 @@ def test_no_predefined_plans_and_admin_without_plan(client):
             assert "plan asignado" in str(exc)
 
 
+def _verify_link(outbox, email):
+    import re
+
+    msg = [m for m in outbox if m["To"] == email][-1]
+    body = msg.get_body(preferencelist=("plain",)).get_content()
+    return re.search(r"/verificar\?token=(\S+)", body).group(1)
+
+
 def test_signup_modes(client, outbox):
+    from app import mailer
     from app.models import Plan
 
     body = {"email": "Libre@Example.com", "name": "Libre", "password": "Clave-Segura-789"}
@@ -317,21 +326,39 @@ def test_signup_modes(client, outbox):
         plan_id = db.query(Plan).filter_by(name="Prueba de pago").one().id
     r = admin_c.put("/api/admin/config", json={"signup_mode": "open", "signup_plan_id": plan_id})
     assert r.status_code == 200 and r.json()["signup_mode"] == "open"
+    assert admin_c.get("/api/admin/config").json()["system_mail_enabled"] is True
     assert admin_c.put("/api/admin/config", json={"signup_mode": "nada"}).status_code == 422
 
-    # Registro abierto: cuenta activa con el plan elegido y sesión iniciada.
+    # Registro abierto: queda sin confirmar, no entra, y confirma con el enlace.
     anon = TestClient(app, headers={"X-Requested-With": "ofiagente"})
-    r = anon.post("/api/auth/signup", json=body)
+    assert anon.post("/api/auth/signup", json=body).json()["status"] == "unverified"
+    r = anon.post("/api/auth/login", json={"email": body["email"], "password": body["password"]})
+    assert r.status_code == 403 and "Confirma tu correo" in r.json()["detail"]
+    # Otro registro con el mismo correo sin confirmar lo reemplaza e invalida el enlace viejo.
+    old = _verify_link(outbox, "libre@example.com")
+    assert anon.post("/api/auth/signup", json=dict(body, name="Libre 2")).json()["status"] == "unverified"
+    assert anon.post("/api/auth/verify", json={"token": old}).status_code == 400
+    assert anon.post("/api/auth/verify", json={"token": "basura"}).status_code == 400
+    r = anon.post("/api/auth/verify", json={"token": _verify_link(outbox, "libre@example.com")})
     assert r.json()["status"] == "active"
     me = anon.get("/api/auth/me").json()
-    assert me["email"] == "libre@example.com" and me["plan"] == "Prueba de pago"
+    assert me["email"] == "libre@example.com" and me["plan"] == "Prueba de pago" and me["name"] == "Libre 2"
     assert anon.post("/api/auth/signup", json=body).status_code == 409
 
-    # Con aprobación: queda pendiente, no entra, y se avisa al administrador.
+    # Reenvío: misma respuesta exista o no la cuenta.
+    n = len(outbox)
+    assert anon.post("/api/auth/resend-verification", json={"email": "nadie@example.com"}).json() == {"ok": True}
+    assert len(outbox) == n
+
+    # Con aprobación: confirma el correo, queda pendiente y se avisa al administrador.
     admin_c.put("/api/admin/config", json={"signup_mode": "approval", "signup_plan_id": 0})
     anon2 = TestClient(app, headers={"X-Requested-With": "ofiagente"})
     body2 = dict(body, email="espera@example.com")
-    assert anon2.post("/api/auth/signup", json=body2).json()["status"] == "pending"
+    assert anon2.post("/api/auth/signup", json=body2).json()["status"] == "unverified"
+    assert anon2.post("/api/auth/resend-verification", json={"email": "espera@example.com"}).status_code == 200
+    assert not any(m["To"] == "jefa@example.com" for m in outbox)
+    r = anon2.post("/api/auth/verify", json={"token": _verify_link(outbox, "espera@example.com")})
+    assert r.json()["status"] == "pending"
     assert any(m["To"] == "jefa@example.com" for m in outbox)
     r = anon2.post("/api/auth/login", json={"email": "espera@example.com", "password": body["password"]})
     assert r.status_code == 403 and "aprobación" in r.json()["detail"]
@@ -339,6 +366,14 @@ def test_signup_modes(client, outbox):
     pend = next(u for u in users if u["email"] == "espera@example.com")
     assert pend["status"] == "pending" and pend["plan"] is None
     assert admin_c.patch("/api/admin/users/%d" % pend["id"], json={"status": "active"}).status_code == 200
-    assert any(m["To"] == "espera@example.com" for m in outbox)
+    assert any(m["To"] == "espera@example.com" and "aprobada" in m["Subject"] for m in outbox)
     r = anon2.post("/api/auth/login", json={"email": "espera@example.com", "password": body["password"]})
     assert r.status_code == 200
+
+    # Sin correo del sistema no se puede registrar (no habría cómo confirmar).
+    hook, mailer._outbox_hook = mailer._outbox_hook, None
+    try:
+        r = anon2.post("/api/auth/signup", json=dict(body, email="sincorreo@example.com"))
+        assert r.status_code == 503
+    finally:
+        mailer._outbox_hook = hook

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confirmar correo – Asistente de oficina</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/common.js" defer></script>
+<script src="/static/auth.js" defer></script>
+</head>
+<body data-page="verificar">
+<a class="skip-link" href="#main">Saltar al contenido</a>
+<main id="main">
+  <div class="card narrow">
+    <h1>Confirmar correo</h1>
+    <p id="intro" tabindex="-1">Confirmando…</p>
+    <form id="resend-form" hidden novalidate>
+      <label for="email">Correo electrónico</label>
+      <input id="email" type="email" autocomplete="email" required>
+      <p id="error" class="error" role="alert"></p>
+      <button type="submit">Enviar un enlace nuevo</button>
+    </form>
+    <p><a href="/login">Ir a iniciar sesión</a></p>
+  </div>
+</main>
+</body>
+</html>

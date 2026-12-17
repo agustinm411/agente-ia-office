@@ -46,7 +46,7 @@
   }
 
   // ------------------------------------------------------------ usuarios
-  const STATUS_LABEL = { active: "Activo", suspended: "Suspendido", pending: "Pendiente de aprobación" };
+  const STATUS_LABEL = { active: "Activo", suspended: "Suspendido", pending: "Pendiente de aprobación", unverified: "Correo sin confirmar" };
 
   async function renderUsers() {
     const [data, pl] = await Promise.all([api("GET", "/api/admin/users"), api("GET", "/api/admin/plans")]);
@@ -286,7 +286,8 @@
     const msg = msgEl();
     form.append(h("h2", { text: "Configuración global" }),
       h("fieldset", null, h("legend", { text: "Alta de usuarios" }),
-        field("Modo de alta", signupMode, "Con registro abierto o con aprobación, la página de inicio de sesión muestra «Crear una cuenta»."),
+        field("Modo de alta", signupMode, "Con registro abierto o con aprobación, la página de inicio de sesión muestra «Crear una cuenta» y cada persona debe confirmar su correo con un enlace."),
+        c.system_mail_enabled ? null : h("p", { class: "error", text: "Atención: el correo del sistema (SMTP) no está configurado en el servidor. Sin él no se pueden enviar los enlaces de confirmación y el registro sin invitación no funcionará." }),
         field("Plan para quienes se registran sin invitación", signupPlan)),
       field("Modelo", inputs.model, "Identificador del modelo de Anthropic."),
       field("Esfuerzo de razonamiento", inputs.effort, "Más esfuerzo = mejores resultados en tareas difíciles, pero más costo."),

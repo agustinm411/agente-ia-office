@@ -68,6 +68,26 @@ def make_session_token(user_id: int, token_version: int, mfa: bool) -> str:
     return jwt.encode(payload, settings.secret_key, algorithm="HS256")
 
 
+VERIFY_HOURS = 48
+
+
+def make_verify_token(user_id: int, token_version: int, email: str) -> str:
+    """Enlace de confirmación de correo (firmado, caduca en 48 h)."""
+    payload = {
+        "sub": str(user_id), "ver": token_version, "email": email, "typ": "verify",
+        "exp": datetime.now(timezone.utc) + timedelta(hours=VERIFY_HOURS),
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm="HS256")
+
+
+def read_verify_token(token: str) -> dict | None:
+    try:
+        data = jwt.decode(token, settings.secret_key, algorithms=["HS256"])
+    except jwt.PyJWTError:
+        return None
+    return data if data.get("typ") == "verify" else None
+
+
 def read_session_token(token: str) -> dict | None:
     try:
         data = jwt.decode(token, settings.secret_key, algorithms=["HS256"])

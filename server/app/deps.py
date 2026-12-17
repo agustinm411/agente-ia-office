@@ -69,6 +69,8 @@ def principal(p: Principal | None = Depends(optional_principal)) -> Principal:
         raise HTTPException(401, "Inicia sesión.")
     if p.user.status == "suspended":
         raise HTTPException(403, "Tu cuenta está suspendida.")
+    if p.user.status != "active":
+        raise HTTPException(403, "Tu cuenta aún no está activa.")
     return p
 
 

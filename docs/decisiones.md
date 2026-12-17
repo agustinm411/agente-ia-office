@@ -23,9 +23,14 @@ El administrador inicial se crea sin plan. Para usar el chat, debe crear un plan
 ## Alta de usuarios
 
 - **Solo por invitación:** el administrador invita desde Usuarios.
-- **Registro abierto:** la página de inicio de sesión muestra «Crear una cuenta»; la cuenta queda activa al momento.
-- **Con aprobación:** la cuenta queda «Pendiente de aprobación» y no puede entrar. Se avisa por correo a los administradores; en Usuarios aparece «Solicitudes de cuenta por aprobar» con Aprobar y Rechazar. Al aprobar se avisa por correo a la persona.
-- No se verifica el correo al registrarse. Se limitan los registros a 8 por IP cada 15 minutos.
+- **Registro abierto:** la página de inicio de sesión muestra «Crear una cuenta». La cuenta queda activa cuando la persona confirma su correo.
+- **Con aprobación:** después de confirmar el correo, la cuenta queda «Pendiente de aprobación» y no puede entrar. Se avisa por correo a los administradores; en Usuarios aparece «Solicitudes de cuenta por aprobar» con Aprobar y Rechazar. Al aprobar se avisa por correo a la persona.
+- **Confirmación de correo** (en ambos modos de registro):
+  - se envía un enlace firmado que vale 48 horas; la página `/verificar` permite pedir otro;
+  - mientras no se confirme, la cuenta aparece como «Correo sin confirmar» y no puede entrar;
+  - si alguien vuelve a registrarse con un correo aún sin confirmar, el registro nuevo reemplaza al anterior e invalida sus enlaces, para que nadie pueda «ocupar» un correo ajeno;
+  - usa el correo del sistema (`OFIAGENTE_SMTP_*` en `.env`). Sin SMTP configurado, el registro sin invitación se rechaza y el panel muestra un aviso.
+- Se limitan los registros y los reenvíos a 8 por IP cada 15 minutos.
 
 ## Cuotas, pagos y seguridad
 
