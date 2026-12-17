@@ -64,7 +64,8 @@ El administrador inicial se crea sin plan. Para usar el chat, debe crear un plan
 - **Comunicación:** el agente no abre puertos. Pregunta al servidor por HTTPS con espera larga de 25 s.
 - **Servidor:** FastAPI y SQLAlchemy 2, con PostgreSQL en Docker (SQLite para desarrollo).
 - **Interfaz de la extensión:** ventana no modal más un panel lateral con los mismos controles. En el panel, los botones de abajo se apilan en una columna si el espacio es estrecho.
-- **Atajos:** Ctrl/Cmd+Alt/Opción+Mayús + A, S, L, X, E, N, M, H. Son combinaciones que LibreOffice 24.2 no usa. Las letras C, G, K, P y V ya estaban ocupadas.
+- **Atajos:** Ctrl/Cmd+Alt/Opción+Mayús + A, S, L, X, E, N, M, H. Son combinaciones que LibreOffice 24.2 no usa. Las letras C, G, K, P y V ya estaban ocupadas. Revisión de choques: ninguno con LibreOffice 24.2 (Writer, Calc, Impress, Draw ni Base), NVDA (guía de usuario oficial), Orca (código fuente: solo usa Ctrl+Alt+Mayús+Q) ni VoiceOver (sus órdenes llevan siempre Control+Opción; aquí en macOS es Cmd+Opción+Mayús). JAWS solo usa Ctrl+Alt+Mayús con flechas, según listas publicadas. Riesgo conocido: en Windows, Ctrl+Alt equivale a AltGr y en algunas distribuciones de teclado (por ejemplo, EE. UU. internacional) AltGr+Mayús+letra escribe un carácter.
+- **Cambiar atajos:** cada persona los cambia en el menú Asistente IA, «Cambiar atajos de teclado…» (se guardan en su perfil de LibreOffice). El diálogo rechaza combinaciones que ya use LibreOffice o el propio asistente y tiene «Restablecer los de fábrica». Los comandos del asistente no aparecen en Herramientas > Personalizar > Teclado, por eso existe este diálogo.
 
 ## Instalación y actualización
 

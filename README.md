@@ -30,6 +30,8 @@ En LibreOffice funcionan en todas las aplicaciones. En macOS, Ctrl es Cmd y Alt 
 | Ctrl+Alt+Mayús+M | Modo lector de pantalla |
 | Ctrl+Alt+Mayús+H | Ayuda de atajos |
 
+Cada persona los cambia en el menú Asistente IA, «Cambiar atajos de teclado». El diálogo avisa si LibreOffice ya usa la combinación.
+
 En la ventana del asistente:
 - Enter envía y Escape cierra.
 - Alt+letra subrayada activa el control.

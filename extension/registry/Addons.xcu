@@ -56,7 +56,7 @@
             </node>
             <node oor:name="m07" oor:op="replace">
               <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:Help</value></prop>
-              <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">Atajos de ~teclado</value><value xml:lang="en-US">Atajos de teclado</value></prop>
+              <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">A~yuda de atajos de teclado</value><value xml:lang="en-US">Atajos de teclado</value></prop>
               <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
               <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
             </node>
@@ -69,6 +69,12 @@
             <node oor:name="m10" oor:op="replace">
               <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:Folders</value></prop>
               <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">Ca~rpetas autorizadas…</value><value xml:lang="en-US">Allowed folders…</value></prop>
+              <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+              <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
+            </node>
+            <node oor:name="m11" oor:op="replace">
+              <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:Shortcuts</value></prop>
+              <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">Cambiar a~tajos de teclado…</value><value xml:lang="en-US">Keyboard shortcuts…</value></prop>
               <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
               <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
             </node>

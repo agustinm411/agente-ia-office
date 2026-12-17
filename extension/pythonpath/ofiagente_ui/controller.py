@@ -22,24 +22,17 @@ log = logging.getLogger("ofiagente.ext")
 from com.sun.star.awt.MessageBoxButtons import BUTTONS_OK, BUTTONS_YES_NO, DEFAULT_BUTTON_NO
 from com.sun.star.awt.MessageBoxResults import YES as RESULT_YES
 
-SHORTCUTS_HELP = """Atajos del asistente (en macOS, Ctrl es Cmd y Alt es Opción):
+SHORTCUTS_HELP = """Atajos del asistente:
 
-Ctrl+Alt+Mayús+A: abrir el asistente y escribir.
-Ctrl+Alt+Mayús+S: preguntar sobre la selección.
-Ctrl+Alt+Mayús+L: leer la última respuesta.
-Ctrl+Alt+Mayús+X: cancelar la petición en curso.
-Ctrl+Alt+Mayús+E: decir el estado y las peticiones restantes.
-Ctrl+Alt+Mayús+N: nueva conversación.
-Ctrl+Alt+Mayús+M: activar o desactivar el modo lector de pantalla.
-Ctrl+Alt+Mayús+H: esta ayuda.
+{keys}
 
+Menú Asistente IA, Cambiar atajos de teclado: elige otras combinaciones.
 Menú Asistente IA, Carpetas autorizadas: elige a qué carpetas de este
 equipo puede acceder el asistente.
 
 En la ventana del asistente: Enter envía, Escape cierra, Tab recorre los
 controles y Alt+letra subrayada activa cada botón o campo.
-Cada acción del asistente se deshace con Ctrl+Z en un solo paso.
-Puedes cambiar los atajos en Herramientas > Personalizar > Teclado."""
+Cada acción del asistente se deshace con Ctrl+Z en un solo paso."""
 
 APP_NAMES = {"writer": "Writer", "calc": "Calc", "impress": "Impress", "base": "Base"}
 
@@ -244,7 +237,7 @@ class Controller:
                 "activado" if on else "desactivado",
                 "Cada respuesta se mostrará en una ventana." if on else ""))
         elif cmd == "help":
-            self.message_box(SHORTCUTS_HELP, "Atajos de teclado")
+            self.message_box(self.shortcuts_help(), "Atajos de teclado")
         elif cmd == "login":
             if self.logged_in():
                 if self.message_box("¿Desvincular este equipo? Tendrás que autorizarlo de nuevo.",
@@ -260,6 +253,8 @@ class Controller:
             self.settings_dialog()
         elif cmd == "folders":
             self.folders_dialog()
+        elif cmd == "shortcuts":
+            self.shortcuts_dialog()
         else:
             log.warning("Comando desconocido: %s", cmd)
 
@@ -551,6 +546,146 @@ class Controller:
         dlg.execute()
         dlg.dispose()
         self.refresh()
+
+    # ------------------------------------------------------ atajos de teclado
+    def shortcuts_help(self) -> str:
+        from .shortcuts import Shortcuts
+
+        try:
+            keys = Shortcuts(self.ctx).help_lines()
+        except Exception:
+            log.exception("No se pudieron leer los atajos")
+            keys = "(no se pudieron leer los atajos)"
+        return SHORTCUTS_HELP.format(keys=keys)
+
+    def shortcuts_dialog(self):
+        """Cada persona cambia los atajos del asistente en su propio perfil."""
+        import unohelper
+        from com.sun.star.awt import XActionListener, XItemListener
+
+        from . import shortcuts as sc
+
+        sh = sc.Shortcuts(self.ctx)
+        smgr = self.ctx.ServiceManager
+        model = smgr.createInstanceWithContext("com.sun.star.awt.UnoControlDialogModel", self.ctx)
+        model.Title = "Atajos de teclado del asistente"
+        model.Width, model.Height = 280, 196
+
+        def add(kind, name, x, y, w, h, **props):
+            m = model.createInstance("com.sun.star.awt.UnoControl%sModel" % kind)
+            m.Name = name
+            m.PositionX, m.PositionY, m.Width, m.Height = x, y, w, h
+            for k, v in props.items():
+                setattr(m, k, v)
+            model.insertByName(name, m)
+
+        cmd_key = "Cmd" if sc.MAC else "Ctrl"
+        alt_key = "Opción" if sc.MAC else "Alt"
+        add("FixedText", "lblList", 6, 4, 268, 10, Label="~Acciones y su atajo actual")
+        add("ListBox", "lstActions", 6, 16, 268, 82, Border=1)
+        add("FixedText", "lblKey", 6, 106, 40, 10, Label="~Tecla")
+        add("ListBox", "lstKey", 48, 104, 50, 14, Border=1, Dropdown=True, LineCount=12,
+            StringItemList=tuple(sc.KEYS))
+        add("CheckBox", "chkMod1", 104, 106, 56, 10, Label="~" + cmd_key)
+        add("CheckBox", "chkMod2", 162, 106, 56, 10, Label=("A~lt" if not sc.MAC else "Opció~n"))
+        add("CheckBox", "chkShift", 220, 106, 54, 10, Label="~Mayús")
+        add("Button", "btnAssign", 6, 126, 80, 16, Label="A~signar")
+        add("Button", "btnReset", 90, 126, 110, 16, Label="~Restablecer los de fábrica")
+        add("Button", "btnClose", 214, 126, 60, 16, Label="C~errar", PushButtonType=1, DefaultButton=True)
+        add("FixedText", "lblStatus", 6, 148, 268, 44, MultiLine=True, Label="")
+        dlg = smgr.createInstanceWithContext("com.sun.star.awt.UnoControlDialog", self.ctx)
+        dlg.setModel(model)
+        dlg.createPeer(self.toolkit, None)
+        lst = dlg.getControl("lstActions")
+        keys = dlg.getControl("lstKey")
+        chk = {n: dlg.getControl(n) for n in ("chkMod1", "chkMod2", "chkShift")}
+        ctl = self
+
+        def status(text, warn=False):
+            dlg.getControl("lblStatus").getModel().Label = text
+            if warn:  # un aviso en ventana lo leen todos los lectores de pantalla
+                ctl.message_box(text, "Atajos de teclado", WARNINGBOX)
+
+        def fill(select=0):
+            lst.getModel().StringItemList = tuple(
+                "%s: %s" % (desc[:1].upper() + desc[1:], sh.label(cmd)) for cmd, desc, _ in sc.ACTIONS)
+            lst.selectItemPos(select, True)
+            show(select)
+
+        def show(pos):
+            cur = sh.current(sc.ACTIONS[pos][0]) if 0 <= pos < len(sc.ACTIONS) else []
+            code, mods = cur[0] if cur else (sc.key_code(sc.ACTIONS[pos][2]), sc.DEFAULT_MODS)
+            name = sc.key_name(code)
+            if name in sc.KEYS:
+                keys.selectItemPos(sc.KEYS.index(name), True)
+            chk["chkMod1"].setState(1 if mods & sc.KeyModifier.MOD1 else 0)
+            chk["chkMod2"].setState(1 if mods & sc.KeyModifier.MOD2 else 0)
+            chk["chkShift"].setState(1 if mods & sc.KeyModifier.SHIFT else 0)
+
+        class Listener(unohelper.Base, XActionListener, XItemListener):
+            def itemStateChanged(self, ev):
+                show(lst.getSelectedItemPos())
+
+            def actionPerformed(self, ev):
+                pos = lst.getSelectedItemPos()
+                if ev.ActionCommand == "reset":
+                    if ctl.message_box("¿Volver a los atajos de fábrica ({0}+{1}+Mayús+letra)?".format(cmd_key, alt_key),
+                                       kind=QUERYBOX, buttons=BUTTONS_YES_NO | DEFAULT_BUTTON_NO) != RESULT_YES:
+                        lst.setFocus()
+                        return
+                    failed = sh.reset()
+                    fill(max(pos, 0))
+                    status("Atajos de fábrica restablecidos." if not failed else
+                           "Restablecidos, salvo: %s (otro comando ya usa su atajo)." % ", ".join(failed))
+                    lst.setFocus()
+                    return
+                if not 0 <= pos < len(sc.ACTIONS):
+                    return
+                cmd, desc, _ = sc.ACTIONS[pos]
+                kpos = keys.getSelectedItemPos()
+                mods = ((sc.KeyModifier.MOD1 if chk["chkMod1"].getState() else 0)
+                        | (sc.KeyModifier.MOD2 if chk["chkMod2"].getState() else 0)
+                        | (sc.KeyModifier.SHIFT if chk["chkShift"].getState() else 0))
+                if kpos < 0:
+                    status("Elige una tecla.", warn=True)
+                    keys.setFocus()
+                    return
+                if not mods & (sc.KeyModifier.MOD1 | sc.KeyModifier.MOD2) and not sc.KEYS[kpos].startswith("F"):
+                    status("Marca %s o %s: una letra o número solo se escribiría en el documento." % (cmd_key, alt_key), warn=True)
+                    chk["chkMod1"].setFocus()
+                    return
+                ev2 = sc.make_event(sc.KEYS[kpos], mods)
+                text = sc.describe(ev2.KeyCode, mods)
+                clash = sh.conflict(cmd, ev2)
+                if clash:
+                    status("No se cambió: %s %s. Elige otra combinación." % (text, clash), warn=True)
+                    keys.setFocus()
+                    return
+                try:
+                    sh.assign(cmd, ev2)
+                except Exception as exc:
+                    log.exception("No se pudo guardar el atajo")
+                    status("No se pudo guardar el atajo: %s" % exc, warn=True)
+                    return
+                fill(pos)
+                status("Atajo cambiado: %s ahora es %s." % (desc, text))
+                lst.setFocus()
+
+            def disposing(self, ev):
+                pass
+
+        listener = Listener()
+        lst.addItemListener(listener)
+        for name, cmd in (("btnAssign", "assign"), ("btnReset", "reset")):
+            b = dlg.getControl(name)
+            b.setActionCommand(cmd)
+            b.addActionListener(listener)
+        fill()
+        status("Elige una acción, luego la tecla y los modificadores, y pulsa Asignar. "
+               "Se avisa si LibreOffice ya usa esa combinación.")
+        lst.setFocus()
+        dlg.execute()
+        dlg.dispose()
 
     # ----------------------------------------------------------- ajustes
     def settings_dialog(self):
