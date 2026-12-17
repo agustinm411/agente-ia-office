@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi cuenta – Asistente de oficina</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/common.js" defer></script>
+<script src="/static/cuenta.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Saltar al contenido</a>
+<header class="site">
+  <h1>Mi cuenta</h1>
+  <nav aria-label="Principal">
+    <ul>
+      <li><a href="/">Chat</a></li>
+      <li><a href="/cuenta" aria-current="page">Mi cuenta</a></li>
+      <li><a href="/ayuda">Ayuda y atajos</a></li>
+      <li><a href="#" data-logout>Cerrar sesión</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="main">
+  <p id="welcome" class="ok" role="status"></p>
+  <section class="card" aria-labelledby="h-plan">
+    <h2 id="h-plan">Plan y uso</h2>
+    <dl id="plan-info"></dl>
+    <button id="pay" type="button" hidden>Pagar o renovar con Mercado Pago</button>
+    <p id="pay-msg" role="status"></p>
+  </section>
+  <section class="card" aria-labelledby="h-install">
+    <h2 id="h-install">Instalar en tu equipo</h2>
+    <p>Descarga el instalador para tu sistema. Instala el agente local y la extensión de LibreOffice. Al terminar, se abrirá esta web para autorizar el equipo con un clic.</p>
+    <ul id="downloads"><li>Cargando…</li></ul>
+  </section>
+  <section class="card" aria-labelledby="h-devices">
+    <h2 id="h-devices">Equipos vinculados</h2>
+    <div class="table-wrap"><table id="devices"><caption class="visually-hidden">Equipos vinculados</caption></table></div>
+  </section>
+  <section class="card" aria-labelledby="h-mail">
+    <h2 id="h-mail">Correo para enviar documentos</h2>
+    <p class="hint">El asistente envía documentos desde tu cuenta. La contraseña se guarda cifrada. Para Gmail y Outlook.com usa una contraseña de aplicación.</p>
+    <form id="mail-form" novalidate>
+      <label for="preset">Proveedor</label>
+      <select id="preset">
+        <option value="">Otro (SMTP)</option>
+        <option value="gmail">Gmail</option>
+        <option value="outlook">Outlook.com / Hotmail</option>
+      </select>
+      <p id="preset-note" class="hint" aria-live="polite"></p>
+      <label for="from_addr">Tu dirección de correo</label>
+      <input id="from_addr" type="email" autocomplete="email" required>
+      <label for="from_name">Nombre que verán los destinatarios</label>
+      <input id="from_name" type="text" autocomplete="name">
+      <label for="username">Usuario SMTP</label>
+      <input id="username" type="text" autocomplete="off" required>
+      <label for="mail_password">Contraseña (de aplicación)</label>
+      <input id="mail_password" type="password" autocomplete="off" aria-describedby="pw-note">
+      <p id="pw-note" class="hint">Déjala vacía para mantener la guardada.</p>
+      <label for="smtp_host">Servidor SMTP</label>
+      <input id="smtp_host" type="text" required>
+      <label for="smtp_port">Puerto</label>
+      <input id="smtp_port" type="number" min="1" max="65535" value="587" required>
+      <label for="security">Seguridad</label>
+      <select id="security"><option value="starttls">STARTTLS (puerto 587)</option><option value="ssl">SSL/TLS (puerto 465)</option></select>
+      <p id="mail-msg" role="status"></p>
+      <div class="row">
+        <button type="submit">Guardar correo</button>
+        <button id="mail-test" type="button" class="secondary">Enviarme un correo de prueba</button>
+        <button id="mail-delete" type="button" class="secondary">Desconectar correo</button>
+      </div>
+    </form>
+  </section>
+  <section class="card" aria-labelledby="h-security">
+    <h2 id="h-security">Seguridad</h2>
+    <form id="pw-form" novalidate>
+      <label for="pw-current">Contraseña actual</label>
+      <input id="pw-current" type="password" autocomplete="current-password" required>
+      <label for="pw-new">Contraseña nueva</label>
+      <input id="pw-new" type="password" autocomplete="new-password" required>
+      <p id="pw-msg" role="status"></p>
+      <button type="submit">Cambiar contraseña</button>
+    </form>
+    <div id="totp-section" hidden>
+      <h3>Segundo factor (obligatorio para administradores)</h3>
+      <p id="totp-state"></p>
+      <button id="totp-start" type="button">Configurar segundo factor</button>
+      <div id="totp-setup" hidden>
+        <p>Agrega esta clave en tu aplicación de autenticación (por ejemplo, una app de códigos de un solo uso) como clave manual, tipo basada en tiempo:</p>
+        <p><code id="totp-secret"></code></p>
+        <p class="hint">Enlace para apps compatibles: <code id="totp-uri"></code></p>
+        <label for="totp-code">Código de 6 dígitos que muestra la app</label>
+        <input id="totp-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+        <button id="totp-enable" type="button">Activar</button>
+      </div>
+      <p id="totp-msg" role="status"></p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel de control – Asistente de oficina</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/common.js" defer></script>
+<script src="/static/admin.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#panel">Saltar al contenido</a>
+<header class="site">
+  <h1>Panel de control</h1>
+  <nav aria-label="Principal">
+    <ul>
+      <li><a href="/">Chat</a></li>
+      <li><a href="/cuenta">Mi cuenta</a></li>
+      <li><a href="#" data-logout>Cerrar sesión</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="main">
+  <p id="gate" class="error" role="alert"></p>
+  <div class="tabs" role="tablist" aria-label="Secciones del panel" id="tabs"></div>
+  <section id="panel" class="card" role="tabpanel" tabindex="-1" aria-live="polite"></section>
+</main>
+</body>
+</html>

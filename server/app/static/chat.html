@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat – Asistente de oficina</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/common.js" defer></script>
+<script src="/static/chat.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#message">Saltar al cuadro de mensaje</a>
+<header class="site">
+  <h1>Asistente de oficina</h1>
+  <nav aria-label="Principal">
+    <ul>
+      <li><a href="/" aria-current="page">Chat</a></li>
+      <li><a href="/cuenta">Mi cuenta</a></li>
+      <li><a href="/ayuda">Ayuda y atajos</a></li>
+      <li id="admin-link" hidden><a href="/admin">Panel de control</a></li>
+      <li><a href="#" data-logout>Cerrar sesión</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="main" class="chat-layout">
+  <section class="card conversations" aria-labelledby="conv-title">
+    <h2 id="conv-title">Conversaciones</h2>
+    <button id="new-conv" type="button" class="secondary">Nueva conversación</button>
+    <ul id="conv-list"></ul>
+  </section>
+  <section class="card" aria-labelledby="chat-title">
+    <h2 id="chat-title">Conversación</h2>
+    <p class="quota" id="quota" aria-live="polite"></p>
+    <p class="hint" id="device-state"></p>
+    <div id="log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Mensajes" tabindex="0"></div>
+    <p id="status" role="status" aria-live="polite"></p>
+    <form id="composer" novalidate>
+      <label for="message">Tu mensaje</label>
+      <textarea id="message" name="message" required aria-describedby="message-hint"></textarea>
+      <p id="message-hint" class="hint">Enter envía. Mayúsculas + Enter hace un salto de línea. Escape cancela la petición en curso.</p>
+      <div class="row">
+        <button id="send" type="submit">Enviar</button>
+        <button id="cancel" type="button" class="secondary" hidden>Cancelar petición</button>
+      </div>
+    </form>
+  </section>
+</main>
+<dialog id="confirm-dialog" aria-labelledby="confirm-heading" aria-describedby="confirm-text">
+  <h2 id="confirm-heading">Confirma esta acción</h2>
+  <p id="confirm-text"></p>
+  <div class="row">
+    <button id="confirm-yes" type="button">Autorizar</button>
+    <button id="confirm-no" type="button" class="secondary">Rechazar</button>
+  </div>
+</dialog>
+</body>
+</html>

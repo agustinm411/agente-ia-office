@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from . import billing
 from .config import settings
 from .db import init_db, session_scope
-from .models import User
+from .models import Plan, User
 from .routes import admin, agent, auth, chat, devices, me, payments, updates
 from .security import hash_password
 from .services import ensure_default_plans
@@ -32,9 +32,10 @@ def bootstrap() -> None:
         ensure_default_plans(db)
         admins = db.scalar(select(func.count(User.id)).where(User.role == "admin"))
         if not admins and settings.bootstrap_admin_email and settings.bootstrap_admin_password:
+            guest = db.scalar(select(Plan).order_by(Plan.monthly_requests.desc()).where(Plan.price_clp == 0))
             db.add(User(email=settings.bootstrap_admin_email.lower(), name="Administrador",
                         password_hash=hash_password(settings.bootstrap_admin_password),
-                        role="admin", status="active"))
+                        role="admin", status="active", plan_id=guest.id if guest else None))
             log.warning("Administrador inicial creado: %s", settings.bootstrap_admin_email)
 
 

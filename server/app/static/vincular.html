@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vincular equipo – Asistente de oficina</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/common.js" defer></script>
+<script src="/static/auth.js" defer></script>
+</head>
+<body data-page="vincular">
+<a class="skip-link" href="#main">Saltar al contenido</a>
+<main id="main">
+  <div class="card narrow">
+    <h1>Vincular un equipo</h1>
+    <p>Autoriza que LibreOffice o el agente local de tu equipo usen tu cuenta.</p>
+    <form id="code-form" novalidate>
+      <label for="code">Código que aparece en tu equipo</label>
+      <input id="code" type="text" autocomplete="off" autocapitalize="characters" required placeholder="ABCD-2345">
+      <button type="submit">Buscar</button>
+    </form>
+    <div id="confirm-box" hidden>
+      <h2 id="confirm-title" tabindex="-1">¿Autorizar este equipo?</h2>
+      <p id="device-info"></p>
+      <div class="row">
+        <button id="approve" type="button">Autorizar</button>
+        <button id="deny" type="button" class="secondary">Rechazar</button>
+      </div>
+    </div>
+    <p id="result" role="status"></p>
+    <p id="error" class="error" role="alert"></p>
+  </div>
+</main>
+</body>
+</html>

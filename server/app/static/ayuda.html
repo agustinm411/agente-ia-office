@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ayuda y atajos de teclado – Asistente de oficina</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/common.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Saltar al contenido</a>
+<header class="site">
+  <h1>Ayuda y atajos de teclado</h1>
+  <nav aria-label="Principal">
+    <ul>
+      <li><a href="/">Chat</a></li>
+      <li><a href="/cuenta">Mi cuenta</a></li>
+      <li><a href="/ayuda" aria-current="page">Ayuda y atajos</a></li>
+    </ul>
+  </nav>
+</header>
+<main id="main">
+  <section class="card" aria-labelledby="h-lo">
+    <h2 id="h-lo">Atajos en LibreOffice (Writer, Calc, Impress y Base)</h2>
+    <p>Funcionan en Windows, Linux y macOS. En macOS, <kbd>Ctrl</kbd> es <kbd>Cmd</kbd> y <kbd>Alt</kbd> es <kbd>Opción</kbd>. Puedes cambiarlos en Herramientas, Personalizar, pestaña Teclado, categoría «Asistente IA».</p>
+    <div class="table-wrap">
+    <table>
+      <caption>Atajos globales del asistente</caption>
+      <thead><tr><th scope="col">Atajo</th><th scope="col">Qué hace</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>A</kbd></td><td>Abre el asistente y pone el foco en el cuadro de mensaje.</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>S</kbd></td><td>Pregunta sobre la selección: abre el asistente con el texto seleccionado como contexto.</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>L</kbd></td><td>Lee la última respuesta en una ventana que el lector de pantalla anuncia completa.</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>X</kbd></td><td>Cancela la petición en curso.</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>E</kbd></td><td>Dice el estado: conexión, petición en curso y peticiones restantes del mes.</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>N</kbd></td><td>Empieza una conversación nueva.</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>M</kbd></td><td>Activa o desactiva el modo lector de pantalla (anuncia cada respuesta en una ventana).</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>H</kbd></td><td>Muestra esta lista de atajos.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <h3>Dentro de la ventana del asistente</h3>
+    <ul>
+      <li><kbd>Enter</kbd> envía el mensaje.</li>
+      <li><kbd>Tab</kbd> y <kbd>Mayús</kbd> + <kbd>Tab</kbd> recorren los controles. Cada botón tiene una letra subrayada: úsala con <kbd>Alt</kbd> (por ejemplo <kbd>Alt</kbd> + <kbd>E</kbd> para Enviar).</li>
+      <li><kbd>Escape</kbd> cierra la ventana (la petición sigue; puedes volver con el atajo de abrir).</li>
+      <li>Al llegar la respuesta, el foco pasa al cuadro «Respuesta». En modo lector de pantalla además se abre una ventana con el texto completo.</li>
+      <li>Cada acción del asistente se puede deshacer con <kbd>Ctrl</kbd> + <kbd>Z</kbd> como un solo paso.</li>
+    </ul>
+    <p>También está el menú «Asistente IA» en la barra de menús (<kbd>Alt</kbd> abre la barra de menús en Windows y Linux; en macOS usa <kbd>Ctrl</kbd> + <kbd>F2</kbd>).</p>
+  </section>
+  <section class="card" aria-labelledby="h-web">
+    <h2 id="h-web">Atajos en el chat web</h2>
+    <div class="table-wrap">
+    <table>
+      <caption>Atajos del chat web</caption>
+      <thead><tr><th scope="col">Atajo</th><th scope="col">Qué hace</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>M</kbd></td><td>Ir al cuadro de mensaje.</td></tr>
+        <tr><td><kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>L</kbd></td><td>Ir a la última respuesta y leerla.</td></tr>
+        <tr><td><kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>N</kbd></td><td>Nueva conversación.</td></tr>
+        <tr><td><kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>C</kbd></td><td>Ir a la lista de conversaciones.</td></tr>
+        <tr><td><kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>X</kbd> o <kbd>Escape</kbd></td><td>Cancelar la petición en curso.</td></tr>
+        <tr><td><kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>E</kbd></td><td>Decir el estado y las peticiones usadas.</td></tr>
+        <tr><td><kbd>Alt</kbd> + <kbd>Mayús</kbd> + <kbd>H</kbd></td><td>Abrir esta ayuda.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>Los mensajes tienen encabezados «Tú» y «Asistente»: con el lector de pantalla puedes saltar entre ellos con la tecla de encabezados (H en NVDA y JAWS).</p>
+  </section>
+  <section class="card" aria-labelledby="h-confirm">
+    <h2 id="h-confirm">Confirmaciones</h2>
+    <p>Antes de enviar un correo, borrar o sobrescribir un archivo, el asistente pide tu autorización en una ventana. El foco queda en «Rechazar» para evitar accidentes: elige «Autorizar» para continuar.</p>
+  </section>
+</main>
+</body>
+</html>
