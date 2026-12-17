@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<oor:component-data xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" oor:name="Addons" oor:package="org.openoffice.Office">
+  <node oor:name="AddonUI">
+    <node oor:name="OfficeMenuBar">
+      <node oor:name="org.ofiagente.asistente.menu" oor:op="replace">
+        <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">Asistente ~IA</value><value xml:lang="en-US">AI ~Assistant</value></prop>
+        <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+        <node oor:name="Submenu">
+            <node oor:name="m00" oor:op="replace">
+              <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:Open</value></prop>
+              <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">~Abrir asistente</value><value xml:lang="en-US">Abrir asistente</value></prop>
+              <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+              <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
+            </node>
+            <node oor:name="m01" oor:op="replace">
+              <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:AskSelection</value></prop>
+              <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">~Preguntar sobre la selección</value><value xml:lang="en-US">Preguntar sobre la selección</value></prop>
+              <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+              <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
+            </node>
+            <node oor:name="m02" oor:op="replace">
+              <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:ReadLast</value></prop>
+              <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">~Leer última respuesta</value><value xml:lang="en-US">Leer última respuesta</value></prop>
+              <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+              <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
+            </node>
+            <node oor:name="m03" oor:op="replace">
+              <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:Cancel</value></prop>
+              <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">~Cancelar petición</value><value xml:lang="en-US">Cancelar petición</value></prop>
+              <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+              <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
+            </node>
+            <node oor:name="m03s" oor:op="replace">
+              <prop oor:name="URL" oor:type="xs:string"><value>private:separator</value></prop>
+            </node>
+            <node oor:name="m04" oor:op="replace">
+              <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:Status</value></prop>
+              <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">~Estado y peticiones restantes</value><value xml:lang="en-US">Estado y peticiones restantes</value></prop>
+              <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+              <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
+            </node>
+            <node oor:name="m05" oor:op="replace">
+              <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:New</value></prop>
+              <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">~Nueva conversación</value><value xml:lang="en-US">Nueva conversación</value></prop>
+              <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+              <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
+            </node>
+            <node oor:name="m06" oor:op="replace">
+              <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:ToggleReader</value></prop>
+              <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">~Modo lector de pantalla (activar o desactivar)</value><value xml:lang="en-US">Modo lector de pantalla (activar o desactivar)</value></prop>
+              <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+              <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
+            </node>
+            <node oor:name="m06s" oor:op="replace">
+              <prop oor:name="URL" oor:type="xs:string"><value>private:separator</value></prop>
+            </node>
+            <node oor:name="m07" oor:op="replace">
+              <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:Help</value></prop>
+              <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">Atajos de ~teclado</value><value xml:lang="en-US">Atajos de teclado</value></prop>
+              <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+              <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
+            </node>
+            <node oor:name="m08" oor:op="replace">
+              <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:Login</value></prop>
+              <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">~Vincular o desvincular este equipo</value><value xml:lang="en-US">Vincular o desvincular este equipo</value></prop>
+              <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+              <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
+            </node>
+            <node oor:name="m09" oor:op="replace">
+              <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:Settings</value></prop>
+              <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">C~onfiguración…</value><value xml:lang="en-US">Configuración…</value></prop>
+              <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+              <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
+            </node>
+        </node>
+      </node>
+    </node>
+  </node>
+</oor:component-data>

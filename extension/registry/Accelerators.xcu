@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MOD1 = Ctrl (Cmd en macOS), MOD2 = Alt (Opción en macOS), SHIFT = Mayúsculas.
+     Las combinaciones Ctrl+Alt+Mayús con estas letras no las usa LibreOffice. -->
+<oor:component-data xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" oor:name="Accelerators" oor:package="org.openoffice.Office">
+  <node oor:name="PrimaryKeys">
+    <node oor:name="Global">
+      <node oor:name="A_SHIFT_MOD1_MOD2" oor:op="replace">
+        <prop oor:name="Command"><value xml:lang="en-US">org.ofiagente.asistente:Open</value></prop>
+      </node>
+      <node oor:name="S_SHIFT_MOD1_MOD2" oor:op="replace">
+        <prop oor:name="Command"><value xml:lang="en-US">org.ofiagente.asistente:AskSelection</value></prop>
+      </node>
+      <node oor:name="L_SHIFT_MOD1_MOD2" oor:op="replace">
+        <prop oor:name="Command"><value xml:lang="en-US">org.ofiagente.asistente:ReadLast</value></prop>
+      </node>
+      <node oor:name="X_SHIFT_MOD1_MOD2" oor:op="replace">
+        <prop oor:name="Command"><value xml:lang="en-US">org.ofiagente.asistente:Cancel</value></prop>
+      </node>
+      <node oor:name="E_SHIFT_MOD1_MOD2" oor:op="replace">
+        <prop oor:name="Command"><value xml:lang="en-US">org.ofiagente.asistente:Status</value></prop>
+      </node>
+      <node oor:name="N_SHIFT_MOD1_MOD2" oor:op="replace">
+        <prop oor:name="Command"><value xml:lang="en-US">org.ofiagente.asistente:New</value></prop>
+      </node>
+      <node oor:name="M_SHIFT_MOD1_MOD2" oor:op="replace">
+        <prop oor:name="Command"><value xml:lang="en-US">org.ofiagente.asistente:ToggleReader</value></prop>
+      </node>
+      <node oor:name="H_SHIFT_MOD1_MOD2" oor:op="replace">
+        <prop oor:name="Command"><value xml:lang="en-US">org.ofiagente.asistente:Help</value></prop>
+      </node>
+    </node>
+  </node>
+</oor:component-data>

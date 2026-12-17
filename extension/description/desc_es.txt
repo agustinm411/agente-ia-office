@@ -1,0 +1,7 @@
+Asistente de IA para Writer, Calc, Impress y Base. Escribe lo que necesitas en lenguaje natural y el asistente trabaja sobre el documento abierto.
+
+Atajos principales (en macOS, Ctrl es Cmd y Alt es Opción):
+Ctrl+Alt+Mayús+A abre el asistente.
+Ctrl+Alt+Mayús+H muestra todos los atajos.
+
+Diseñado para usarse con teclado y lector de pantalla.

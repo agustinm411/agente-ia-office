@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<description xmlns="http://openoffice.org/extensions/description/2006"
+             xmlns:d="http://openoffice.org/extensions/description/2006"
+             xmlns:l="http://libreoffice.org/extensions/description/2011"
+             xmlns:xlink="http://www.w3.org/1999/xlink">
+  <identifier value="org.ofiagente.asistente"/>
+  <version value="@VERSION@"/>
+  <platform value="all"/>
+  <dependencies>
+    <l:LibreOffice-minimal-version d:name="LibreOffice 24.2" value="24.2"/>
+  </dependencies>
+  <display-name>
+    <name lang="es">Asistente IA para oficina (OfiAgente)</name>
+    <name lang="en">AI office assistant (OfiAgente)</name>
+  </display-name>
+  <publisher>
+    <name lang="es" xlink:href="@SERVER_URL@">OfiAgente</name>
+  </publisher>
+  <extension-description>
+    <src lang="es" xlink:href="description/desc_es.txt"/>
+  </extension-description>
+  <icon>
+    <default xlink:href="icons/asistente.png"/>
+  </icon>
+</description>
