@@ -27,6 +27,7 @@ El administrador inicial se crea sin plan. Para usar el chat, debe crear un plan
   - alerta al 80 % y bloqueo al 100 %;
   - los ajustes manuales suman o restan peticiones del mes.
 - **Gasto real:** se calcula por tokens con precios configurables. Si se supera el límite global en USD del mes, se bloquean las peticiones nuevas.
+- **Tope de gasto y valor del dólar:** se configuran en Panel → Configuración («Límite total de gasto mensual (USD)» y «Tipo de cambio USD a CLP»). Al instalar valen 50 USD y 950 CLP solo como punto de partida.
 - **Pagos:**
   - Mercado Pago con suscripción (preapproval) y firma HMAC verificada;
   - pagos manuales que valida el administrador, con comprobante adjunto.
