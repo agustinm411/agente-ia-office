@@ -14,17 +14,11 @@ El documento de concepto (v0.2) dejaba estos puntos abiertos. Los resolví así,
 | Modelo | `claude-sonnet-5-5`, el que nombra el documento. Effort `medium`, pensamiento adaptativo y respaldo automático en el servidor ante rechazos | Panel → Configuración, o `OFIAGENTE_MODEL` |
 | Correo saliente | SMTP genérico por usuario (contraseña cifrada), con ayudas para Gmail y Outlook. Solo para enviar documentos | Mi cuenta → Correo |
 
-## Planes iniciales
+## Planes
 
-Se crean solo si no hay ninguno.
+No hay planes predefinidos. El administrador los crea desde el panel (Planes) con su precio en CLP, su cuota mensual y las aplicaciones habilitadas.
 
-| Plan | Precio | Peticiones al mes |
-|---|---|---|
-| Invitado | 0 CLP | 300 |
-| Hogar Básico | 4.990 CLP | 150 |
-| Hogar Completo | 9.990 CLP | 400 |
-
-El administrador inicial recibe el plan Invitado.
+El administrador inicial se crea sin plan. Para usar el chat, debe crear un plan y asignárselo en Usuarios. Mientras un usuario no tenga plan, el chat le avisa que falta asignarle uno.
 
 ## Cuotas, pagos y seguridad
 

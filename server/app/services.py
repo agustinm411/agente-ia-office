@@ -145,6 +145,11 @@ def check_can_request(db: Session, user: User) -> dict:
             "avisa al administrador."
         )
     status = quota_status(db, user)
+    if user.plan is None and status["limit"] <= 0:
+        raise QuotaError(
+            "Tu cuenta aún no tiene un plan asignado. El administrador debe asignarte "
+            "uno desde el panel (Usuarios)."
+        )
     if status["blocked"]:
         raise QuotaError(
             "Llegaste al 100 %% de tus peticiones de este mes (%d de %d). La cuota "
@@ -170,19 +175,3 @@ def add_usage(db: Session, request: RequestLog, usage, cfg: dict) -> None:
         + cr * cfg["price_cache_read"]
         + cw * cfg["price_cache_write"]
     ) / 1_000_000
-
-
-def ensure_default_plans(db: Session) -> None:
-    if db.scalar(select(func.count(Plan.id))):
-        return
-    db.add_all(
-        [
-            Plan(name="Invitado", price_clp=0, monthly_requests=300,
-                 apps=["writer", "calc", "impress", "base", "email"]),
-            Plan(name="Hogar Básico", price_clp=4990, monthly_requests=150,
-                 apps=["writer", "calc", "impress"]),
-            Plan(name="Hogar Completo", price_clp=9990, monthly_requests=400,
-                 apps=["writer", "calc", "impress", "base", "email"]),
-        ]
-    )
-    db.flush()

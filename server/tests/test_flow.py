@@ -237,7 +237,7 @@ def test_admin_requires_totp_and_invites(client, outbox):
 
 def test_manual_payment_and_lifecycle(client, outbox):
     make_user("jefa@example.com", role="admin", totp=True)
-    uid = make_user("cliente@example.com", plan="Hogar Básico")
+    uid = make_user("cliente@example.com", plan="Prueba de pago")
     login(client, "jefa@example.com", totp=True)
     client.patch("/api/admin/users/%d/subscription" % uid, json={"billing": "paid", "period_end": now().isoformat()})
     r = client.post("/api/admin/payments", json={"user_id": uid, "amount_clp": 4990, "method": "transferencia",
@@ -283,3 +283,19 @@ def test_catalog_validation():
     assert validate_input("nope", {})
     names = {t["name"] for t in tools_for(["email"])}
     assert names >= {"email_send", "attachment_prepare"}
+
+
+def test_no_predefined_plans_and_admin_without_plan(client):
+    from app.models import Plan
+    from app.services import QuotaError, check_can_request
+
+    with dbmod.session_scope() as db:
+        # Solo existen los planes que crea la prueba; el arranque no crea ninguno.
+        assert {p.name for p in db.query(Plan)} == {"Prueba completa", "Prueba de pago"}
+    uid = make_user("sinplan@example.com", plan="No existe")
+    with dbmod.session_scope() as db:
+        try:
+            check_can_request(db, db.get(User, uid))
+            raise AssertionError("debió bloquear")
+        except QuotaError as exc:
+            assert "plan asignado" in str(exc)

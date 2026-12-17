@@ -89,12 +89,26 @@ def outbox():
 def client():
     Base.metadata.drop_all(dbmod.engine)
     bootstrap()
+    _test_plans()
     with TestClient(app) as c:
         c.headers["X-Requested-With"] = "ofiagente"
         yield c
 
 
-def make_user(email="ana@example.com", role="user", plan="Invitado", totp=False):
+def _test_plans():
+    """Planes solo para las pruebas: en producción los crea el administrador."""
+    from app.models import Plan
+
+    with dbmod.session_scope() as db:
+        db.add_all([
+            Plan(name="Prueba completa", price_clp=0, monthly_requests=300,
+                 apps=["writer", "calc", "impress", "base", "email"]),
+            Plan(name="Prueba de pago", price_clp=4990, monthly_requests=150,
+                 apps=["writer", "calc", "impress"]),
+        ])
+
+
+def make_user(email="ana@example.com", role="user", plan="Prueba completa", totp=False):
     from sqlalchemy import select
 
     from app.models import Plan

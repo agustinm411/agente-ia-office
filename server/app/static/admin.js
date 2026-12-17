@@ -54,7 +54,7 @@
 
     const inviteForm = h("form", { novalidate: true });
     const email = h("input", { type: "email", required: true, autocomplete: "off" });
-    const plan = planSelect(plans[0] && plans[0].id);
+    const plan = planSelect(plans[0] && plans[0].id, true);
     const role = h("select", null, h("option", { value: "user", text: "Usuario" }), h("option", { value: "admin", text: "Administrador" }));
     const imsg = msgEl();
     inviteForm.append(h("h3", { text: "Invitar usuario" }), field("Correo", email), field("Plan", plan), field("Rol", role), imsg,
@@ -63,7 +63,7 @@
       e.preventDefault();
       let link = "";
       const ok = await act(imsg, async () => {
-        const r = await api("POST", "/api/admin/invitations", { email: email.value, plan_id: Number(plan.value), role: role.value });
+        const r = await api("POST", "/api/admin/invitations", { email: email.value, plan_id: plan.value ? Number(plan.value) : null, role: role.value });
         link = r.link + (r.email_sent ? "" : " (no se pudo enviar correo: copia el enlace)");
       }, "Invitación creada.");
       if (ok) { imsg.textContent = "Invitación creada. Enlace: " + link; }

@@ -87,7 +87,7 @@ def invite(data: InviteIn, p: Principal = Depends(admin), db: Session = Depends(
     email = str(data.email).lower()
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(409, "Ya existe un usuario con ese correo.")
-    if data.plan_id and db.get(Plan, data.plan_id) is None:
+    if data.plan_id is not None and db.get(Plan, data.plan_id) is None:
         raise HTTPException(400, "Plan no existe.")
     token = random_token()
     inv = Invitation(email=email, token_hash=token_hash(token), plan_id=data.plan_id, role=data.role,
