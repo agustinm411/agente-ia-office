@@ -171,6 +171,11 @@ class Session:
         if self.active not in self._docs:
             self.active = None
 
+    def close_all(self) -> None:
+        """Cierra todos los documentos de la sesión (solo para el agente sin interfaz)."""
+        self.created = list(self._docs)
+        self.close_created()
+
     # -------------------------------------------------------------- paths
     def resolve(self, rel: str, must_exist: bool = False) -> str:
         """Ruta segura dentro de las carpetas permitidas."""
