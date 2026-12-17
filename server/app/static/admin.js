@@ -66,7 +66,12 @@
         const r = await api("POST", "/api/admin/invitations", { email: email.value, plan_id: plan.value ? Number(plan.value) : null, role: role.value });
         link = r.link + (r.email_sent ? "" : " (no se pudo enviar correo: copia el enlace)");
       }, "Invitación creada.");
-      if (ok) { imsg.textContent = "Invitación creada. Enlace: " + link; }
+      if (ok) {
+        imsg.textContent = "Invitación creada. Enlace: " + link;
+        const fresh = await api("GET", "/api/admin/users");
+        document.getElementById("invites-box").replaceChildren(invitesTable(fresh.invitations));
+        email.value = "";
+      }
     });
 
     const rows = data.users.map((u) => {
@@ -79,13 +84,16 @@
         h("td", { text: q.used + " / " + q.limit + (q.blocked ? " (bloqueado)" : q.alert ? " (80 %)" : "") }),
         h("td", { text: (SUB[u.subscription.status] || u.subscription.status) + (u.subscription.period_end ? " hasta " + fmtDate(u.subscription.period_end) : "") }));
     });
-    const invites = data.invitations.map((i) => h("tr", null, h("td", { text: i.email }), h("td", { text: (i.expired ? "Expirada " : "Vence ") + fmtDate(i.expires_at) }),
-      h("td", null, h("button", { type: "button", class: "secondary", onclick: async () => { await api("DELETE", "/api/admin/invitations/" + i.id); renderUsers(); } }, "Anular"))));
+    const planName = (id) => (plans.find((x) => x.id === id) || {}).name || "Sin plan";
+    const invitesTable = (list) => table("Invitaciones pendientes", ["Correo", "Plan", "Vigencia", "Acción"], list.map((i) => h("tr", null,
+      h("td", { text: i.email }), h("td", { text: planName(i.plan_id) }), h("td", { text: (i.expired ? "Expirada " : "Vence ") + fmtDate(i.expires_at) }),
+      h("td", null, h("button", { type: "button", class: "secondary", "aria-label": "Anular invitación de " + i.email, onclick: async () => { await api("DELETE", "/api/admin/invitations/" + i.id); renderUsers(); } }, "Anular")))));
+    const invitesBox = h("div", { id: "invites-box" }, invitesTable(data.invitations));
     panel.replaceChildren(h("h2", { text: "Usuarios" }),
       table("Usuarios (elige un correo para editar)", ["Correo", "Nombre", "Rol", "Estado", "Plan", "Apps", "Peticiones del mes", "Suscripción"], rows),
       h("div", { id: "user-editor" }),
       inviteForm,
-      table("Invitaciones pendientes", ["Correo", "Vigencia", "Acción"], invites));
+      invitesBox);
 
     function editUser(u) {
       const box = document.getElementById("user-editor");
