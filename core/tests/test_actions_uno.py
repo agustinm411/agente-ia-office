@@ -172,3 +172,38 @@ def test_rejects_unknown_and_invalid(session):
     assert not run_action(session, "email_send", {"to": [], "subject": "", "body": ""})["ok"]
     res = run_action(session, "calc_add_sheet", {"nombre": "x"})
     assert not res["ok"] and "Parámetros" in res["error"]
+
+
+def test_allowed_folders(office, tmp_path):
+    a, b = tmp_path / "A", tmp_path / "B"
+    a.mkdir()
+    b.mkdir()
+    (b / "notas.txt").write_text("hola")
+    # Sin carpetas autorizadas: no se puede tocar ningún archivo.
+    none = Session(office.ctx, roots=[], hidden=True)
+    res = run_action(none, "files_list", {})
+    assert not res["ok"] and "Carpetas autorizadas" in res["error"]
+    assert not run_action(none, "document_open", {"path": str(b / "notas.txt")})["ok"]
+    # Varias carpetas: se listan las carpetas y las rutas son completas.
+    many = Session(office.ctx, roots=[str(a), str(b)], hidden=True)
+    top = ok(run_action(many, "files_list", {}))
+    assert top["subfolders"] == [os.path.realpath(str(a)), os.path.realpath(str(b))]
+    inside = ok(run_action(many, "files_list", {"folder": str(b)}))
+    assert inside["files"][0]["path"] == os.path.realpath(str(b / "notas.txt"))
+    assert not run_action(many, "files_list", {"folder": str(tmp_path)})["ok"]
+    # None = valor por defecto (Documentos).
+    assert Session(office.ctx, roots=None, hidden=True).roots
+
+
+def test_config_roots(tmp_path, monkeypatch):
+    from ofiagente_core import config
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    assert config.allowed_roots() == __import__("ofiagente_core.session", fromlist=["x"]).default_roots()
+    d = tmp_path / "Trabajo"
+    d.mkdir()
+    assert config.set_roots([str(d), str(d)]) == [os.path.realpath(str(d))]
+    assert config.allowed_roots() == [os.path.realpath(str(d))]
+    config.set_roots([])
+    assert config.allowed_roots() == []

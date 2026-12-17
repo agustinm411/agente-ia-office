@@ -17,6 +17,10 @@ OFFICE_EXTENSIONS = (
 )
 
 
+NO_ROOTS = ("No hay carpetas autorizadas en este equipo. La persona debe autorizar alguna en "
+            "LibreOffice: menú Asistente IA, Carpetas autorizadas.")
+
+
 def default_roots() -> list[str]:
     """Carpeta Documentos del usuario en Windows, macOS y Linux."""
     home = os.path.expanduser("~")
@@ -46,7 +50,8 @@ class Session:
         self.ctx = ctx
         smgr = ctx.ServiceManager
         self.desktop = smgr.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
-        self.roots = [os.path.realpath(r) for r in (roots or default_roots())]
+        # None = sin configurar (Documentos); [] = la persona quitó todas las carpetas.
+        self.roots = [os.path.realpath(r) for r in (default_roots() if roots is None else roots)]
         self.hidden = hidden
         self.uploader = uploader
         self._docs: dict[str, object] = {}
@@ -179,6 +184,8 @@ class Session:
     # -------------------------------------------------------------- paths
     def resolve(self, rel: str, must_exist: bool = False) -> str:
         """Ruta segura dentro de las carpetas permitidas."""
+        if not self.roots:
+            raise ActionError(NO_ROOTS)
         if not rel or not rel.strip():
             raise ActionError("Falta la ruta del archivo.")
         rel = rel.strip()
@@ -199,6 +206,8 @@ class Session:
 
     def relpath(self, path: str) -> str:
         real = os.path.realpath(path)
+        if len(self.roots) > 1:
+            return real  # con varias carpetas, la ruta completa evita ambigüedades
         for root in self.roots:
             if _inside(real, root):
                 return os.path.relpath(real, root)

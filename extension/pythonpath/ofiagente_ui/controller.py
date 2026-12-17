@@ -33,6 +33,9 @@ Ctrl+Alt+Mayús+N: nueva conversación.
 Ctrl+Alt+Mayús+M: activar o desactivar el modo lector de pantalla.
 Ctrl+Alt+Mayús+H: esta ayuda.
 
+Menú Asistente IA, Carpetas autorizadas: elige a qué carpetas de este
+equipo puede acceder el asistente.
+
 En la ventana del asistente: Enter envía, Escape cierra, Tab recorre los
 controles y Alt+letra subrayada activa cada botón o campo.
 Cada acción del asistente se deshace con Ctrl+Z en un solo paso.
@@ -175,7 +178,7 @@ class Controller:
     def ensure_session(self):
         if self.session is None:
             client = self.client()
-            self.session = Session(self.ctx, roots=self.cfg.get("roots"), hidden=False,
+            self.session = Session(self.ctx, roots=cfgmod.allowed_roots(self.cfg), hidden=False,
                                    uploader=lambda n, d, m: self.client().upload(n, d, m))
             del client
         doc = self.current_document()
@@ -255,6 +258,8 @@ class Controller:
                 self.login()
         elif cmd == "settings":
             self.settings_dialog()
+        elif cmd == "folders":
+            self.folders_dialog()
         else:
             log.warning("Comando desconocido: %s", cmd)
 
@@ -454,6 +459,98 @@ class Controller:
         if turn:
             run_in_background(lambda: self.client().call("POST", "/api/chat/turns/%s/cancel" % turn),
                               None, None, self.ctx)
+
+    # ------------------------------------------------- carpetas autorizadas
+    def folders_dialog(self):
+        """La persona elige en su equipo las carpetas que el asistente puede usar."""
+        import unohelper
+        from com.sun.star.awt import XActionListener
+
+        smgr = self.ctx.ServiceManager
+        model = smgr.createInstanceWithContext("com.sun.star.awt.UnoControlDialogModel", self.ctx)
+        model.Title = "Carpetas autorizadas para el asistente"
+        model.Width, model.Height = 260, 150
+
+        def add(kind, name, x, y, w, h, **props):
+            m = model.createInstance("com.sun.star.awt.UnoControl%sModel" % kind)
+            m.Name = name
+            m.PositionX, m.PositionY, m.Width, m.Height = x, y, w, h
+            for k, v in props.items():
+                setattr(m, k, v)
+            model.insertByName(name, m)
+
+        add("FixedText", "lblInfo", 6, 4, 248, 20, MultiLine=True,
+            Label="El asistente solo puede abrir, crear y guardar archivos dentro de estas carpetas.")
+        add("FixedText", "lblList", 6, 26, 248, 10, Label="~Carpetas autorizadas")
+        add("ListBox", "lstRoots", 6, 38, 248, 70, Border=1)
+        add("Button", "btnAdd", 6, 114, 80, 16, Label="~Agregar carpeta…")
+        add("Button", "btnRemove", 90, 114, 90, 16, Label="~Quitar la seleccionada")
+        add("Button", "btnClose", 194, 114, 60, 16, Label="~Cerrar", PushButtonType=1, DefaultButton=True)
+        add("FixedText", "lblStatus", 6, 134, 248, 12, Label="")
+        dlg = smgr.createInstanceWithContext("com.sun.star.awt.UnoControlDialog", self.ctx)
+        dlg.setModel(model)
+        dlg.createPeer(self.toolkit, None)
+        lst = dlg.getControl("lstRoots")
+        ctl = self
+
+        def fill(select=None):
+            roots = cfgmod.allowed_roots(ctl.cfg)
+            lst.getModel().StringItemList = tuple(roots) if roots else ("(ninguna: el asistente no puede usar archivos)",)
+            if roots:
+                idx = roots.index(select) if select in roots else 0
+                lst.selectItemPos(idx, True)
+            dlg.getControl("btnRemove").getModel().Enabled = bool(roots)
+            return roots
+
+        def save(roots, status):
+            ctl.cfg = cfgmod.load()
+            cfgmod.set_roots(roots)
+            ctl.cfg = cfgmod.load()
+            ctl.session = None  # la próxima acción usa las carpetas nuevas
+            dlg.getControl("lblStatus").getModel().Label = status
+
+        class Buttons(unohelper.Base, XActionListener):
+            def actionPerformed(self, ev):
+                cmd = ev.ActionCommand
+                roots = cfgmod.allowed_roots(ctl.cfg)
+                if cmd == "add":
+                    picker = smgr.createInstanceWithContext("com.sun.star.ui.dialogs.FolderPicker", ctl.ctx)
+                    picker.setTitle("Elige una carpeta para el asistente")
+                    if picker.execute() != 1 or not picker.getDirectory():
+                        lst.setFocus()
+                        return
+                    import uno
+
+                    path = os.path.realpath(uno.fileUrlToSystemPath(picker.getDirectory()))
+                    if path in roots:
+                        dlg.getControl("lblStatus").getModel().Label = "Esa carpeta ya estaba autorizada."
+                    else:
+                        save(roots + [path], "Carpeta agregada: %s" % path)
+                    fill(path)
+                    lst.setFocus()
+                elif cmd == "remove":
+                    pos = lst.getSelectedItemPos()
+                    if 0 <= pos < len(roots):
+                        gone = roots[pos]
+                        if ctl.message_box("¿Quitar el acceso del asistente a %s?" % gone,
+                                           kind=QUERYBOX, buttons=BUTTONS_YES_NO | DEFAULT_BUTTON_NO) == RESULT_YES:
+                            save([r for r in roots if r != gone], "Carpeta quitada: %s" % gone)
+                            fill()
+                    lst.setFocus()
+
+            def disposing(self, ev):
+                pass
+
+        listener = Buttons()
+        for name, cmd in (("btnAdd", "add"), ("btnRemove", "remove")):
+            b = dlg.getControl(name)
+            b.setActionCommand(cmd)
+            b.addActionListener(listener)
+        fill()
+        lst.setFocus()
+        dlg.execute()
+        dlg.dispose()
+        self.refresh()
 
     # ----------------------------------------------------------- ajustes
     def settings_dialog(self):

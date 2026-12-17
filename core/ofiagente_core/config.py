@@ -96,3 +96,22 @@ def save(changes: dict) -> dict:
         if os.path.exists(tmp):
             os.unlink(tmp)
     return load()
+
+
+def allowed_roots(cfg: dict | None = None) -> list[str]:
+    """Carpetas que la persona autorizó en este equipo (Documentos si nunca eligió)."""
+    from .session import default_roots
+
+    cfg = load() if cfg is None else cfg
+    roots = cfg.get("roots")
+    return default_roots() if roots is None else list(roots)
+
+
+def set_roots(roots: list[str]) -> list[str]:
+    clean = []
+    for r in roots:
+        r = os.path.realpath(os.path.expanduser(r))
+        if r not in clean:
+            clean.append(r)
+    save({"roots": clean})
+    return clean

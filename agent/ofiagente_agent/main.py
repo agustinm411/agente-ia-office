@@ -96,8 +96,9 @@ def link(cfg: dict, open_browser: bool = True, should_stop=lambda: False) -> str
 
 # ------------------------------------------------------------------ agente
 class Agent:
-    def __init__(self, cfg: dict, office_factory=None):
+    def __init__(self, cfg: dict, office_factory=None, fixed_roots=None):
         self.cfg = cfg
+        self.fixed_roots = fixed_roots  # solo para pruebas
         self.client = ApiClient(cfg["server_url"], cfg.get("agent_token"))
         self.stop_event = threading.Event()
         self._office_factory = office_factory
@@ -139,7 +140,9 @@ class Agent:
         ctx = self._ctx()
         entry = self.sessions.get(turn_id)
         if entry is None or entry[0].ctx is not ctx:
-            sess = Session(ctx, roots=self.cfg.get("roots"), hidden=True,
+            # Se relee en cada sesión: la persona puede cambiar las carpetas sin reiniciar el agente.
+            roots = self.fixed_roots if self.fixed_roots is not None else config.allowed_roots()
+            sess = Session(ctx, roots=roots, hidden=True,
                            uploader=lambda n, d, m: self.client.upload(n, d, m))
             entry = (sess, time.time())
         self.sessions[turn_id] = (entry[0], time.time())
@@ -251,7 +254,9 @@ def acquire_lock():
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="ofiagente-agente", description="Agente local de OfiAgente.")
     ap.add_argument("orden", nargs="?", default="ejecutar",
-                    choices=["ejecutar", "vincular", "desvincular", "estado", "actualizar"])
+                    choices=["ejecutar", "vincular", "desvincular", "estado", "actualizar", "carpetas"])
+    ap.add_argument("accion", nargs="?", choices=["agregar", "quitar"], help="con «carpetas»: agregar o quitar")
+    ap.add_argument("ruta", nargs="?", help="con «carpetas agregar/quitar»: la carpeta")
     ap.add_argument("--sin-navegador", action="store_true", help="no abrir el navegador al vincular")
     ap.add_argument("--detallado", action="store_true", help="registro detallado")
     args = ap.parse_args(argv)
@@ -264,6 +269,27 @@ def main(argv=None) -> int:
         print("Vinculado: %s" % ("sí" if cfg.get("agent_token") else "no"))
         print("Configuración: %s" % config.config_path())
         print("Registro: %s" % logpath)
+        return 0
+    if args.orden == "carpetas":
+        roots = config.allowed_roots(cfg)
+        if args.accion and not args.ruta:
+            print("Indica la carpeta. Ejemplo: ofiagente-agente carpetas agregar ~/Escritorio")
+            return 2
+        if args.accion == "agregar":
+            path = os.path.realpath(os.path.expanduser(args.ruta))
+            if not os.path.isdir(path):
+                print("No existe la carpeta %s" % path)
+                return 2
+            roots = config.set_roots(roots + [path])
+        elif args.accion == "quitar":
+            path = os.path.realpath(os.path.expanduser(args.ruta))
+            roots = config.set_roots([r for r in roots if os.path.realpath(r) != path])
+        if roots:
+            print("Carpetas autorizadas para el asistente:")
+            for r in roots:
+                print("  " + r)
+        else:
+            print("No hay carpetas autorizadas: el asistente no puede abrir ni guardar archivos.")
         return 0
     if args.orden == "desvincular":
         config.save({"agent_token": None})

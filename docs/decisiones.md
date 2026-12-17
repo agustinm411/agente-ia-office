@@ -60,7 +60,7 @@ El administrador inicial se crea sin plan. Para usar el chat, debe crear un plan
 - **Quién ejecuta las acciones:**
   - con el documento abierto, la extensión, sobre el documento real (se deshace con Ctrl+Z);
   - desde el chat web, el agente local, en un LibreOffice sin interfaz con perfil propio.
-- **Carpetas permitidas:** el agente solo toca archivos dentro de ellas. Por defecto, Documentos; se cambia con `roots` en `config.json`.
+- **Carpetas autorizadas:** cada persona elige en su propio equipo las carpetas que el agente puede usar: en LibreOffice, menú Asistente IA, «Carpetas autorizadas…» (agregar con selector de carpetas, quitar con confirmación), o con `ofiagente-agente carpetas [agregar|quitar RUTA]`. Se guardan en `roots` de `config.json`. Si nunca se configuró, se usa Documentos; una lista vacía significa ningún acceso. Con varias carpetas, el agente ve rutas completas. El servidor y el panel web no ven ni cambian estas carpetas.
 - **Comunicación:** el agente no abre puertos. Pregunta al servidor por HTTPS con espera larga de 25 s.
 - **Servidor:** FastAPI y SQLAlchemy 2, con PostgreSQL en Docker (SQLite para desarrollo).
 - **Interfaz de la extensión:** ventana no modal más un panel lateral con los mismos controles. En el panel, los botones de abajo se apilan en una columna si el espacio es estrecho.

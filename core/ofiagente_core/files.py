@@ -41,6 +41,14 @@ def documents_list(session, inp: dict) -> dict:
 def files_list(session, inp: dict) -> dict:
     folder = inp.get("folder") or ""
     exts = {e.lower().lstrip(".") for e in (inp.get("extensions") or OFFICE_EXTENSIONS)}
+    if not session.roots:
+        from .session import NO_ROOTS
+
+        raise ActionError(NO_ROOTS)
+    if not folder and len(session.roots) > 1:
+        # Varias carpetas autorizadas: se listan como carpetas de primer nivel.
+        return {"folder": None, "subfolders": list(session.roots), "files": [],
+                "note": "Hay varias carpetas autorizadas; vuelve a llamar con folder igual a una de ellas."}
     root = session.resolve(folder or ".", must_exist=True) if folder else session.roots[0]
     out = []
     folders = []

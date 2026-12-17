@@ -66,6 +66,12 @@
               <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
               <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
             </node>
+            <node oor:name="m10" oor:op="replace">
+              <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:Folders</value></prop>
+              <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">Ca~rpetas autorizadas…</value><value xml:lang="en-US">Allowed folders…</value></prop>
+              <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+              <prop oor:name="Context" oor:type="xs:string"><value></value></prop>
+            </node>
             <node oor:name="m09" oor:op="replace">
               <prop oor:name="URL" oor:type="xs:string"><value>org.ofiagente.asistente:Settings</value></prop>
               <prop oor:name="Title" oor:type="xs:string"><value xml:lang="es">C~onfiguración…</value><value xml:lang="en-US">Configuración…</value></prop>

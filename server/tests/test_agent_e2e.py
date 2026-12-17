@@ -56,8 +56,8 @@ def test_agent_creates_and_saves_document(client, model, live_server, tmp_path, 
     token = link_device(client, kind="agent")
     docs = tmp_path / "Documentos"
     docs.mkdir()
-    cfg = {"server_url": live_server, "agent_token": token, "roots": [str(docs)]}
-    agent = agent_main.Agent(cfg)
+    cfg = {"server_url": live_server, "agent_token": token}
+    agent = agent_main.Agent(cfg, fixed_roots=[str(docs)])
     agent.last_update = time.time()  # sin buscar actualizaciones en la prueba
     agent.heartbeat()
 

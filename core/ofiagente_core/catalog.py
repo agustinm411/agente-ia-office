@@ -77,7 +77,7 @@ ACTIONS: list[dict] = [
         ),
         "input_schema": _obj(
             {
-                "folder": {"type": "string", "description": "Subcarpeta relativa. Vacío = raíz."},
+                "folder": {"type": "string", "description": "Subcarpeta relativa o ruta completa de una carpeta autorizada. Vacío = raíz (o la lista de carpetas autorizadas si hay varias)."},
                 "extensions": {
                     "type": "array",
                     "items": {"type": "string"},
