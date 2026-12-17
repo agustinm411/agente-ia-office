@@ -1,0 +1,285 @@
+import hashlib
+import hmac
+from datetime import timedelta
+
+from fastapi.testclient import TestClient
+
+from app import billing, db as dbmod
+from app.main import app
+from app.models import RequestLog, Subscription, User, now
+from conftest import link_device, login, make_user
+
+
+def bearer(token):
+    return {"Authorization": "Bearer " + token}
+
+
+def test_extension_inline_flow(client, model):
+    make_user()
+    token = link_device(client)
+    model.tool("writer_read", {"scope": "all"}, text="Voy a leer el documento.")
+    model.reply("El documento tiene 2 párrafos.")
+    ext = TestClient(app)
+    r = ext.post("/api/chat/turns", headers=bearer(token),
+                 json={"message": "Resume el documento", "context": {"app": "writer", "title": "a.odt"}})
+    assert r.status_code == 200, r.text
+    view = r.json()
+    assert view["status"] == "waiting_actions"
+    assert view["actions"] == [{"id": "tu_1", "name": "writer_read", "input": {"scope": "all"}}]
+    assert "Leyendo el texto" in view["progress"]
+    r = ext.post("/api/chat/turns/%s/results" % view["turn_id"], headers=bearer(token),
+                 json={"results": [{"id": "tu_1", "ok": True, "output": {"paragraphs": ["a", "b"]}}]})
+    view = r.json()
+    assert view["status"] == "done" and view["text"] == "El documento tiene 2 párrafos."
+    assert view["quota"]["used"] == 1
+    call = model.calls[0]
+    assert call["model"] == "claude-sonnet-5-5"
+    assert call["fallbacks"] == "default"
+    assert call["thinking"] == {"type": "adaptive"}
+    assert "<contexto>" in call["messages"][0]["content"][0]["text"]
+    second = model.calls[1]["messages"]
+    assert second[-1]["content"][0]["type"] == "tool_result"
+    with dbmod.session_scope() as db:
+        req = db.query(RequestLog).one()
+        assert req.api_calls == 2 and req.cost_usd > 0
+
+
+def test_confirmation_approve_and_deny(client, model):
+    make_user()
+    token = link_device(client)
+    ext = TestClient(app)
+    model.tool("document_save", {"path": "a.odt"})
+    model.reply("Guardado.")
+    v = ext.post("/api/chat/turns", headers=bearer(token), json={"message": "guarda"}).json()
+    assert v["status"] == "waiting_confirm"
+    assert "a.odt" in v["confirm"]["description"] and v["confirm"]["kind"] == "overwrite"
+    v = ext.post("/api/chat/turns/%s/confirm" % v["turn_id"], headers=bearer(token),
+                 json={"id": "tu_1", "approved": True}).json()
+    assert v["status"] == "waiting_actions" and v["actions"][0]["name"] == "document_save"
+    v = ext.post("/api/chat/turns/%s/results" % v["turn_id"], headers=bearer(token),
+                 json={"results": [{"id": "tu_1", "ok": True, "output": {"saved": "a.odt"}}]}).json()
+    assert v["status"] == "done"
+    # rechazo
+    model.tool("impress_delete_slides", {"indexes": [0]}, tool_id="tu_2")
+    model.reply("De acuerdo, no borro nada.")
+    v = ext.post("/api/chat/turns", headers=bearer(token),
+                 json={"message": "borra", "conversation_id": v["conversation_id"]}).json()
+    v = ext.post("/api/chat/turns/%s/confirm" % v["turn_id"], headers=bearer(token),
+                 json={"id": "tu_2", "approved": False}).json()
+    assert v["status"] == "done"
+    last = model.calls[-1]["messages"][-1]["content"][0]
+    assert last["is_error"] and "no autorizó" in last["content"]
+
+
+def test_email_send_with_attachment(client, model, outbox):
+    make_user()
+    login(client)
+    r = client.put("/api/me/mail", json={"smtp_host": "smtp.example.com", "smtp_port": 587,
+                                         "security": "starttls", "username": "ana@example.com",
+                                         "password": "secreto", "from_addr": "ana@example.com"})
+    assert r.status_code == 200, r.text
+    token = link_device(client)
+    ext = TestClient(app)
+    att = ext.post("/api/chat/attachments", headers={**bearer(token), "X-Filename": "informe.pdf",
+                                                     "Content-Type": "application/pdf"},
+                   content=b"%PDF-1.4 prueba").json()
+    model.tool("email_send", {"to": ["jefe@example.com"], "subject": "Informe", "body": "Adjunto",
+                              "attachment_ids": [att["id"]]})
+    model.reply("Correo enviado.")
+    v = ext.post("/api/chat/turns", headers=bearer(token), json={"message": "envía"}).json()
+    assert v["status"] == "waiting_confirm" and "jefe@example.com" in v["confirm"]["description"]
+    v = ext.post("/api/chat/turns/%s/confirm" % v["turn_id"], headers=bearer(token),
+                 json={"id": "tu_1", "approved": True}).json()
+    assert v["status"] == "done"
+    assert len(outbox) == 1
+    msg = outbox[0]
+    assert msg["To"] == "jefe@example.com"
+    assert [p.get_filename() for p in msg.iter_attachments()] == ["informe.pdf"]
+
+
+def test_web_chat_through_agent(client, model):
+    make_user()
+    agent_token = link_device(client, kind="agent")
+    agent = TestClient(app)
+    agent.post("/api/devices/heartbeat", headers=bearer(agent_token), json={"lo_version": "26.2"})
+    model.tool("files_list", {})
+    model.reply("Tienes un archivo.")
+    v = client.post("/api/chat/turns", json={"message": "¿qué archivos tengo?"}).json()
+    assert v["status"] == "waiting_device"
+    polled = agent.get("/api/agent/poll?wait=0", headers=bearer(agent_token)).json()
+    assert polled["tasks"][0]["name"] == "files_list"
+    assert "writer" in polled["allowed_apps"]
+    r = agent.post("/api/agent/results", headers=bearer(agent_token), json={"results": [
+        {"task_id": polled["tasks"][0]["task_id"], "ok": True, "output": {"files": ["a.odt"]}}]})
+    assert r.json()["accepted"] == 1
+    v = client.get("/api/chat/turns/" + v["turn_id"]).json()
+    assert v["status"] == "done" and v["text"] == "Tienes un archivo."
+    conv = client.get("/api/chat/conversations/" + v["conversation_id"]).json()
+    assert [m["role"] for m in conv["messages"]] == ["user", "assistant"]
+
+
+def test_web_chat_without_agent(client, model):
+    make_user()
+    login(client)
+    model.tool("files_list", {})
+    model.reply("Tu equipo no está conectado.")
+    v = client.post("/api/chat/turns", json={"message": "lista"}).json()
+    assert v["status"] == "done"
+    result = model.calls[1]["messages"][-1]["content"][0]
+    assert result["is_error"] and "agente local" in result["content"]
+
+
+def test_quota_alert_and_block(client, model):
+    from app.models import Plan
+
+    with dbmod.session_scope() as db:
+        db.add(Plan(name="Mini", price_clp=1000, monthly_requests=5, apps=["writer"]))
+    make_user(plan="Mini")
+    login(client)
+    for i in range(4):
+        model.reply("ok")
+        v = client.post("/api/chat/turns", json={"message": "hola %d" % i}).json()
+    assert v["quota"]["alert"] is True and v["quota"]["used"] == 4
+    model.reply("ok")
+    client.post("/api/chat/turns", json={"message": "quinta"})
+    r = client.post("/api/chat/turns", json={"message": "sexta"})
+    assert r.status_code == 429 and "100" in r.json()["detail"]
+
+
+def test_disabled_app_is_rejected(client, model):
+    from app.models import Plan
+
+    with dbmod.session_scope() as db:
+        db.add(Plan(name="Solo Writer", price_clp=0, monthly_requests=10, apps=["writer"]))
+    make_user(plan="Solo Writer")
+    token = link_device(client)
+    model.tool("calc_read_range", {"range": "A1"})
+    model.reply("No tengo Calc.")
+    ext = TestClient(app)
+    v = ext.post("/api/chat/turns", headers=bearer(token), json={"message": "lee A1"}).json()
+    assert v["status"] == "done"
+    names = [t["name"] for t in model.calls[0]["tools"]]
+    assert "writer_read" in names and "calc_read_range" not in names
+    assert "no está habilitada" in model.calls[1]["messages"][-1]["content"][0]["content"]
+
+
+def test_spend_limit_blocks(client, model):
+    make_user()
+    login(client)
+    with dbmod.session_scope() as db:
+        from app.services import update_config
+
+        update_config(db, {"monthly_spend_limit_usd": 0.0})
+    r = client.post("/api/chat/turns", json={"message": "hola"})
+    assert r.status_code == 429 and "gasto" in r.json()["detail"]
+
+
+def test_cancel_and_new_message(client, model):
+    make_user()
+    token = link_device(client)
+    ext = TestClient(app)
+    model.tool("writer_read", {})
+    v = ext.post("/api/chat/turns", headers=bearer(token), json={"message": "lee"}).json()
+    v = ext.post("/api/chat/turns/%s/cancel" % v["turn_id"], headers=bearer(token)).json()
+    assert v["status"] == "cancelled"
+    model.reply("Hola de nuevo")
+    v2 = ext.post("/api/chat/turns", headers=bearer(token),
+                  json={"message": "hola", "conversation_id": v["conversation_id"]}).json()
+    assert v2["status"] == "done"
+    msgs = model.calls[-1]["messages"]
+    roles = [m["role"] for m in msgs]
+    assert roles == ["user", "assistant", "user"]  # resultados + mensaje nuevo en un solo turno
+
+
+def test_revoked_device_and_csrf(client, model):
+    make_user()
+    token = link_device(client)
+    devs = client.get("/api/devices/mine").json()["devices"]
+    client.post("/api/devices/%d/revoke" % devs[0]["id"])
+    assert TestClient(app).get("/api/auth/me", headers=bearer(token)).status_code == 401
+    bare = TestClient(app)
+    login(bare)
+    assert bare.post("/api/chat/turns", json={"message": "x"}).status_code == 403
+
+
+def test_admin_requires_totp_and_invites(client, outbox):
+    make_user("admin@example.com", role="admin")
+    login(client, "admin@example.com")
+    assert client.get("/api/admin/users").status_code == 403
+    make_user("jefa@example.com", role="admin", totp=True)
+    c2 = TestClient(app)
+    c2.headers["X-Requested-With"] = "ofiagente"
+    r = c2.post("/api/auth/login", json={"email": "jefa@example.com", "password": "Clave-Segura-123"})
+    assert r.json() == {"need_totp": True}
+    login(c2, "jefa@example.com", totp=True)
+    plans = c2.get("/api/admin/plans").json()["plans"]
+    r = c2.post("/api/admin/invitations", json={"email": "nuevo@example.com", "plan_id": plans[0]["id"]})
+    assert r.status_code == 200 and r.json()["email_sent"]
+    assert "oficina.example.com/registro?token=" in outbox[0].get_content()
+    tok = r.json()["link"].split("token=")[1]
+    anon = TestClient(app)
+    assert anon.get("/api/auth/invitation/" + tok).json()["email"] == "nuevo@example.com"
+    bad = anon.post("/api/auth/register", json={"token": tok, "name": "N", "password": "corta"})
+    assert bad.status_code == 400
+    ok = anon.post("/api/auth/register", json={"token": tok, "name": "Nuevo", "password": "Otra-Clave-456"})
+    assert ok.status_code == 200
+    users = c2.get("/api/admin/users").json()["users"]
+    nuevo = next(u for u in users if u["email"] == "nuevo@example.com")
+    r = c2.post("/api/admin/users/%d/adjustments" % nuevo["id"], json={"extra_requests": 50, "reason": "regalo"})
+    assert r.json()["limit"] == plans[0]["monthly_requests"] + 50
+    r = c2.patch("/api/admin/users/%d" % nuevo["id"], json={"apps_override": ["writer"]})
+    assert r.json()["apps"] == ["writer"]
+    assert c2.get("/api/admin/audit").json()["entries"]
+    assert c2.get("/api/admin/usage").status_code == 200
+    r = c2.put("/api/admin/config", json={"effort": "low", "confirm_kinds": ["send"]})
+    assert r.json()["effort"] == "low"
+
+
+def test_manual_payment_and_lifecycle(client, outbox):
+    make_user("jefa@example.com", role="admin", totp=True)
+    uid = make_user("cliente@example.com", plan="Hogar Básico")
+    login(client, "jefa@example.com", totp=True)
+    client.patch("/api/admin/users/%d/subscription" % uid, json={"billing": "paid", "period_end": now().isoformat()})
+    r = client.post("/api/admin/payments", json={"user_id": uid, "amount_clp": 4990, "method": "transferencia",
+                                                  "reference": "N° 123", "receipt_name": "c.png",
+                                                  "receipt_base64": "aGVsbG8="})
+    pay = r.json()
+    assert pay["status"] == "pending" and pay["has_receipt"]
+    r = client.post("/api/admin/payments/%d/validate" % pay["id"])
+    assert r.json()["status"] == "validated"
+    with dbmod.session_scope() as db:
+        sub = db.query(Subscription).filter_by(user_id=uid).one()
+        assert sub.status == "active"
+        end = sub.current_period_end
+        assert billing.refresh_statuses(db, at=end - timedelta(days=2))["expiring"] == 1
+        assert billing.refresh_statuses(db, at=end + timedelta(days=1))["expired"] == 1
+        assert billing.refresh_statuses(db, at=end + timedelta(days=4))["suspended"] == 1
+        user = db.get(User, uid)
+        from app.services import QuotaError, check_can_request
+
+        try:
+            check_can_request(db, user)
+            raise AssertionError("debió bloquear")
+        except QuotaError as exc:
+            assert "suspendida" in str(exc)
+    assert any("suspend" in m["Subject"].lower() for m in outbox)
+
+
+def test_mercadopago_signature(monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "mp_webhook_secret", "secreto")
+    manifest = "id:123;request-id:abc;ts:1700000000;"
+    v1 = hmac.new(b"secreto", manifest.encode(), hashlib.sha256).hexdigest()
+    assert billing.mp_verify_signature("ts=1700000000,v1=%s" % v1, "abc", "123")
+    assert not billing.mp_verify_signature("ts=1700000000,v1=00", "abc", "123")
+
+
+def test_catalog_validation():
+    from ofiagente_core.catalog import tools_for, validate_input
+
+    assert validate_input("calc_write_range", {"start_cell": "A1", "values": [[1, "x", None]]}) == []
+    assert validate_input("calc_write_range", {"start_cell": 3})
+    assert validate_input("nope", {})
+    names = {t["name"] for t in tools_for(["email"])}
+    assert names >= {"email_send", "attachment_prepare"}
